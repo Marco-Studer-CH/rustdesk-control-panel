@@ -17,6 +17,23 @@ Ausgelegt ist das Ganze für den Betrieb hinter einer Firewall und einem Reverse
 > Inoffiziell, kein Produkt von RustDesk und nicht mit RustDesk verbunden. **Ohne externes Sicherheitsaudit.
 > Zugriff aus dem Internet auf eigenes Risiko.**
 
+![Geräteliste mit laufender Sitzung in der Verwaltung](docs/bilder/geraete.png)
+
+<details>
+<summary>Weitere Bilder</summary>
+
+**Mein Konto:** Benutzer verwalten ihre Geräte und Anmeldungen selbst.
+
+![Konto-Seite mit eigenen Geräten](docs/bilder/konto.png)
+
+**Backup:** Zeitplan, Herunterladen und Wiederherstellen
+
+![Backups mit Versionen und Zeitplan](docs/bilder/backup.png)
+
+</details>
+
+Alle Bilder zeigen erfundene Testdaten.
+
 ## Funktionen
 
 - **Konten:** Passwort, 2FA und Wiederherstellungscodes, optional Anmeldung über OIDC (authentik)

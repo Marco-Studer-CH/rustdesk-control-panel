@@ -15,6 +15,23 @@ firewall and a reverse proxy.
 
 > Unofficial, not a RustDesk product and not affiliated with RustDesk. **No external security audit. Use from the internet at your own risk.**
 
+![Device list with an active session in the administration](docs/bilder/devices.png)
+
+<details>
+<summary>More screenshots</summary>
+
+**My account:** users manage their own devices and sign-ins.
+
+![Account page with the user's own devices](docs/bilder/account.png)
+
+**Backup:** schedule, download and restore
+
+![Backups with versions and schedule](docs/bilder/backup-en.png)
+
+</details>
+
+All screenshots show made-up test data.
+
 It adds what the free RustDesk server (hbbs/hbbr) lacks: accounts with 2FA and recovery codes, an account page for users,
 a device list with approval, device groups and permissions, personal and shared address books, active sessions with
 disconnect, a searchable log with CSV export, email notifications, automatic encrypted backups, German and English,
