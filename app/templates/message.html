@@ -1,0 +1,2 @@
+{% extends "base.html" %}{% block title %}{{ title }}{% endblock %}
+{% block main %}<main class="gate"><section class="card"><h1>{{ title }}</h1><p>{{ message }}</p>{% if back %}<p><a href="{{ back }}">Zurück</a></p>{% endif %}</section></main>{% endblock %}

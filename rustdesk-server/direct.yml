@@ -1,0 +1,16 @@
+# Optional (COMPOSE_FILE in .env): Clients ohne WebSocket erreichen hbbs und hbbr direkt im LAN.
+# Die Signalisierung dieser Clients ist nicht mit TLS verschlüsselt. Wer zugreifen darf, regelt
+# rustdesk-firewall.service.
+services:
+  hbbs:
+    networks: [rustdesk, direct]
+    ports:
+      - "${BIND_IP:?BIND_IP fehlt in .env}:21115:21115/tcp"
+      - "${BIND_IP}:21116:21116/tcp"
+      - "${BIND_IP}:21116:21116/udp"
+  hbbr:
+    networks: [rustdesk, direct]
+    ports:
+      - "${BIND_IP}:21117:21117/tcp"
+networks:
+  direct:

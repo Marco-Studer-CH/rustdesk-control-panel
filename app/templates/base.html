@@ -1,0 +1,7 @@
+<!doctype html>
+<html lang="de-CH"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}RustDesk Control Panel{% endblock %}</title>{% block head %}{% endblock %}<link rel="icon" href="/static/logo.svg" type="image/svg+xml"><link rel="stylesheet" href="/static/style.css"></head>
+<body><header class="bar"><img src="/static/logo.svg" alt="" width="28" height="28"><strong class="brand">RustDesk Control Panel</strong>
+<a class="lang" href="/sprache/{{ "de" if lang == "en" else "en" }}" lang="{{ "de" if lang == "en" else "en" }}">{% if lang == "en" %}DE{% else %}EN{% endif %}</a>
+{% if me %}<a class="who" href="/konto">{{ me.name }}</a><form method="post" action="/konto"><input type="hidden" name="csrf" value="{{ me.csrf }}"><button class="plain" name="act" value="logout">Abmelden</button></form>{% endif %}</header>
+{% block main %}{% endblock %}</body></html>

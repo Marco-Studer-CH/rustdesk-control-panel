@@ -1,0 +1,39 @@
+# RustDesk-Server (hbbs und hbbr), offizielles Image. Wird von install.sh nach /opt/rustdesk-server
+# kopiert und bei Updates erneuert. Eigene Werte gehören in .env, nicht hierher.
+#
+# Beide Container haben ein eigenes, internes Netz ohne Zugang zum LAN oder Internet und keinen
+# offenen Port. Nur das Control Panel hängt im selben Netz und reicht die Clients über TLS weiter.
+name: rustdesk-server
+
+x-hardening: &hardening
+  image: rustdesk/rustdesk-server:latest
+  user: "10002:10002" # nicht root
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 200
+  mem_limit: 512m
+  restart: unless-stopped
+  logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}
+
+services:
+  hbbs:
+    <<: *hardening
+    # -k _ verlangt von jedem Client den richtigen Schlüssel
+    command: ["hbbs", "-r", "${RELAY_HOST:?RELAY_HOST fehlt in .env}", "-k", "_"]
+    environment:
+      ALWAYS_USE_RELAY: "Y"
+    volumes: ["./data:/root"]
+    networks: [rustdesk]
+
+  hbbr:
+    <<: *hardening
+    command: ["hbbr", "-k", "_"] # ohne -k wäre das Relay für jeden offen
+    volumes: ["./data:/root:ro"] # liest nur den Schlüssel
+    depends_on: [hbbs]
+    networks: [rustdesk]
+
+networks:
+  rustdesk:
+    name: rustdesk-server
+    internal: true

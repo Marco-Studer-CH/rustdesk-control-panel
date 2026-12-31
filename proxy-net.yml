@@ -1,0 +1,12 @@
+# Optional: verbindet das Control Panel zusätzlich mit dem Docker-Netz deines Reverse Proxys.
+# Der Proxy erreicht es dort als https://control-panel:8443. Das Netz selbst wird nicht verändert.
+services:
+  api:
+    networks:
+      panel:
+      proxy:
+        aliases: [control-panel]
+networks:
+  proxy:
+    external: true
+    name: ${PROXY_NETWORK:?PROXY_NETWORK fehlt in .env}

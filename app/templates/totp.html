@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block title %}2FA einrichten{% endblock %}
+{% block main %}<main class="single"><p><a href="{{ base }}">Abbrechen</a></p><h1><span>2FA für</span> {{ u.name }}</h1><section class="card">
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<p>Scanne den Code mit einer Authenticator-App (auch Bitwarden kann das) und gib danach die sechs Ziffern ein.</p><div class="qr">{{ qr }}</div>
+<p><span>Oder von Hand:</span> <code class="data">{{ secret }}</code></p>
+<form method="post" action="{{ base if base == "/konto" else base ~ "/totp" }}"><input type="hidden" name="csrf" value="{{ me.csrf }}"><label>Code aus der App<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required></label>
+<p>Danach wird dieses Konto überall abgemeldet.</p><button name="act" value="confirm">Bestätigen</button></form></section></main>{% endblock %}

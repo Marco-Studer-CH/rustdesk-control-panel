@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block title %}Gerät anmelden{% endblock %}
+{% block main %}<main class="gate"><section class="card"><h1>Gerät anmelden?</h1>
+<p>Dieses Gerät erhält Zugriff als <strong>{{ user.name }}</strong>:</p>
+<dl><dt>Name</dt><dd>{{ flow.label or "unbekannt" }}</dd><dt>RustDesk-ID</dt><dd>{{ flow.device }}</dd><dt>IP</dt><dd>{{ flow.ip }}</dd></dl>
+<p><strong>Nur erlauben, wenn du die Anmeldung gerade selbst gestartet hast.</strong></p>
+<form method="post" action="/oidc/confirm"><input type="hidden" name="f" value="{{ flow.start }}"><input type="hidden" name="csrf" value="{{ flow.csrf }}">
+<button name="ok" value="1">Erlauben</button> <button name="ok" value="0" class="plain">Ablehnen</button></form></section></main>{% endblock %}

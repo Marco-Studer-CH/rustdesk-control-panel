@@ -1,0 +1,9 @@
+# Optional: verbindet das Control Panel zusätzlich mit dem bestehenden Docker-Netz von RustDesk.
+# Aktivieren über COMPOSE_FILE in .env. Das Netz selbst wird dabei weder angelegt noch verändert.
+services:
+  api:
+    networks: [panel, rustdesk]
+networks:
+  rustdesk:
+    external: true
+    name: ${RUSTDESK_NETWORK:?RUSTDESK_NETWORK fehlt in .env}
