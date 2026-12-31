@@ -1,0 +1,3 @@
+{% extends "base.html" %}{% block title %}Wiederherstellungscodes{% endblock %}
+{% block main %}<main class="single"><h1>Wiederherstellungscodes</h1><section class="card"><p><strong>2FA ist eingerichtet. Speichere diese Codes jetzt, sie werden nur einmal angezeigt.</strong></p><p>Hast du dein Handy verloren, meldest du dich unter Mein Konto mit einem dieser Codes statt des 2FA-Codes an und richtest 2FA neu ein. Jeder Code gilt einmal. In RustDesk selbst funktionieren sie nicht, dort sind nur sechs Ziffern möglich.</p>
+<ul class="codes">{% for c in codes %}<li><code>{{ c }}</code></li>{% endfor %}</ul><p><a class="button" href="{{ base }}">Codes sind gespeichert</a></p></section></main>{% endblock %}

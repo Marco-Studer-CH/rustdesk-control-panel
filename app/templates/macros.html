@@ -1,0 +1,8 @@
+{% macro reload(seconds) %}<script src="/static/reload.js" data-seconds="{{ seconds }}" defer></script><noscript><meta http-equiv="refresh" content="{{ seconds * 2 }}"></noscript>{% endmacro %}
+{% macro csrf(me) %}<input type="hidden" name="csrf" value="{{ me.csrf }}">{% endmacro %}
+{% macro act(me, name, target, label, plain=True) %}<form method="post" action="/admin/action">{{ csrf(me) }}<input type="hidden" name="act" value="{{ name }}"><input type="hidden" name="target" value="{{ target }}"><button{% if plain %} class="plain"{% endif %}>{{ label }}</button></form>{% endmacro %}
+{% macro job(s, good, bad) %}{% if s.state == "waiting" %}<p><strong><span class="lamp warn"></span>Auftrag erteilt, wartet auf den Dienst.</strong></p>
+{% elif s.state == "running" %}<p><strong><span class="lamp warn"></span>Läuft seit</strong> {{ s.started | zeit }}</p>
+{% elif s.state == "ok" %}<p><strong><span class="lamp good"></span>{{ good }}</strong> {{ s.finished | zeit }}</p>
+{% elif s.state == "failed" %}<p class="error"><strong><span class="lamp bad"></span>{{ bad }}</strong> {{ s.finished | zeit }}. <span>Den Grund zeigt die Ausgabe.</span></p>{% endif %}
+{% if s.log and s.state in ("running", "failed", "ok") %}<details{% if s.state == "failed" %} open{% endif %}><summary>Ausgabe anzeigen</summary><pre>{{ s.log }}</pre></details>{% endif %}{% endmacro %}

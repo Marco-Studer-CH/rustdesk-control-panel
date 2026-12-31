@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block title %}Anmeldung, RustDesk Control Panel{% endblock %}
+{% block main %}<main class="gate"><section class="card"><h1>Anmelden</h1>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{% if cfg.oidc %}<p><a class="button" href="/admin/oidc">Mit {{ cfg.oidc_name }} anmelden</a></p>{% endif %}
+{% if cfg.local_login %}<form method="post" action="{{ path }}"><label>Benutzername<input name="name" autocomplete="username" required></label>
+<label>Passwort<input name="password" type="password" autocomplete="current-password" required></label>
+<label>2FA-Code oder Wiederherstellungscode (falls eingerichtet)<input name="code" autocomplete="one-time-code" maxlength="20"></label><button{% if cfg.oidc %} class="plain"{% endif %}>{{ "Lokal anmelden" if cfg.oidc else "Anmelden" }}</button></form>{% endif %}</section></main>{% endblock %}

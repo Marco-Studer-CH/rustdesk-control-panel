@@ -1,0 +1,100 @@
+name: rustdesk-control-panel
+
+x-hardening: &hardening
+  user: "10001:10001"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 100
+  cpus: 2
+  logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}
+
+x-settings: &settings
+  API_HOST: ${API_HOST}
+  TZ: ${TZ:-Europe/Zurich}
+  PUBLIC_URL: https://${API_HOST}:${PUBLIC_PORT:-${HTTPS_PORT:-443}}
+  PUBLIC_PORT: ${PUBLIC_PORT:-}
+  BIND_IP: ${BIND_IP}
+  HTTPS_PORT: ${HTTPS_PORT:-443}
+  RUSTDESK_ID_WS: ${RUSTDESK_ID_WS:-host.docker.internal:21118}
+  RUSTDESK_RELAY_WS: ${RUSTDESK_RELAY_WS:-host.docker.internal:21119}
+  LOCAL_LOGIN: ${LOCAL_LOGIN:-true}
+  TOKEN_DAYS: ${TOKEN_DAYS:-7}
+  UI_LANGUAGE: ${UI_LANGUAGE:-de}
+  AUDIT_DAYS: ${AUDIT_DAYS:-90}
+  OIDC_ISSUER: ${OIDC_ISSUER:-}
+  OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+  OIDC_NAME: ${OIDC_NAME:-authentik}
+  OIDC_USER_GROUP: ${OIDC_USER_GROUP:-}
+  OIDC_ADMIN_GROUP: ${OIDC_ADMIN_GROUP:-}
+  OIDC_CA_FILE: ${OIDC_CA_FILE:-}
+  # nur fürs Backup der Einstellungen
+  COMPOSE_FILE: ${COMPOSE_FILE:-}
+  RUSTDESK_NETWORK: ${RUSTDESK_NETWORK:-}
+  PROXY_NETWORK: ${PROXY_NETWORK:-}
+
+services:
+  certs: # läuft bei jedem Start kurz ohne Netzwerk und erneuert das Zertifikat bei Bedarf
+    <<: *hardening
+    build: .
+    image: rustdesk-control-panel:local
+    command: ["python", "-m", "app.cert"]
+    network_mode: none
+    mem_limit: 128m
+    environment:
+      API_HOST: ${API_HOST:?API_HOST fehlt in .env}
+    volumes: [ca:/ca, tls:/tls, ./custom-cert:/custom:ro]
+
+  api: # der einzige dauerhaft laufende Container
+    <<: *hardening
+    image: rustdesk-control-panel:local
+    pull_policy: never
+    restart: unless-stopped
+    mem_limit: 768m
+    memswap_limit: 768m
+    depends_on:
+      certs: {condition: service_completed_successfully}
+    ports:
+      - "${BIND_IP:?BIND_IP fehlt in .env}:${HTTPS_PORT:-443}:8443/tcp" # einziger Port nach aussen
+    networks: [panel]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    environment: *settings
+    volumes:
+      - data:/data
+      - tls:/tls:ro
+      - ./custom-cert:/custom:ro
+      - ./control/in:/control/in # hier legt der Update-Knopf seinen Auftrag ab
+      - ./control/out:/control/out:ro # Antwort des Update-Dienstes
+    tmpfs: ["/tmp:size=16m,uid=10001,gid=10001,mode=0700"]
+    secrets: [data_key, oidc_client_secret]
+    healthcheck:
+      test: ["CMD", "python", "-m", "app.health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  backup: # läuft nur kurz, wenn job-runner.sh oder restore.sh es startet. Ohne Netzwerk.
+    <<: *hardening
+    image: rustdesk-control-panel:local
+    pull_policy: never
+    profiles: [backup]
+    command: ["python", "-m", "app.backup", "make"]
+    network_mode: none
+    mem_limit: 1g
+    environment: *settings
+    volumes: [data:/data, ./custom-cert:/custom:ro]
+    tmpfs: ["/tmp:size=16m,uid=10001,gid=10001,mode=0700"]
+    secrets: [data_key, oidc_client_secret]
+
+networks:
+  panel: # eigenes Netz, getrennt von allen anderen Containern
+
+secrets:
+  data_key: {file: ./secrets/data_key}
+  oidc_client_secret: {file: ./secrets/oidc_client_secret}
+
+volumes:
+  data:
+  ca:
+  tls:

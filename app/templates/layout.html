@@ -1,0 +1,3 @@
+{% extends "base.html" %}{% import "macros.html" as x %}
+{% block main %}<div class="layout"><nav aria-label="Bereiche">{% for key, label in (("geraete", "Geräte"), ("benutzer", "Benutzer"), ("gruppen", "Gruppen und Rechte"), ("adressbuecher", "Adressbücher"), ("client", "Client einrichten"), ("zugriff", "Zugriff"), ("mail", "E-Mail"), ("backup", "Backup und Update"), ("protokoll", "Protokoll")) %}<a href="/admin{{ "" if key == "geraete" else "/" ~ key }}"{% if tab == key %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+<main>{% block content %}{% endblock %}<footer><span>Version</span> {{ version }}. <span>Inoffiziell, nicht mit RustDesk verbunden.</span></footer></main></div>{% endblock %}

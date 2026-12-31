@@ -1,0 +1,8 @@
+{% extends "layout.html" %}{% import "macros.html" as x %}{% block title %}Client einrichten{% endblock %}
+{% block content %}<section id="client" class="card"><h1>Client einrichten</h1>
+{% if client %}<ol><li>Diese Zeile kopieren:<textarea readonly rows="4" aria-label="Client-Konfiguration">{{ client.code }}</textarea></li>
+<li>In RustDesk unter <strong>Einstellungen &gt; Netzwerk &gt; ID/Relay-Server</strong> auf das Symbol für den Import aus der Zwischenablage klicken und speichern.</li>
+<li>Auf derselben Seite <strong>WebSocket verwenden</strong> einschalten.</li></ol>
+<details><summary>QR-Code für Android und iOS</summary><p>In der RustDesk-App unter Einstellungen den QR-Scanner öffnen, danach «WebSocket verwenden» einschalten.</p><div class="qr">{{ client.qr }}</div></details>
+{% else %}<p>Trage einmal den öffentlichen Schlüssel deines RustDesk-Servers ein (Inhalt von <code>data/id_ed25519.pub</code>). Danach erscheint hier die fertige Konfiguration für alle Clients.</p>{% endif %}
+<details{% if not client %} open{% endif %}><summary>Schlüssel {{ "ändern" if client else "eintragen" }}</summary><form method="post" action="/admin/key">{{ x.csrf(me) }}<label>Öffentlicher Schlüssel<input name="key" required maxlength="64" autocomplete="off" value="{{ client.key }}"></label><button>Schlüssel speichern</button></form></details></section>{% endblock %}

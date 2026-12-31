@@ -1,0 +1,48 @@
+# Sicherheit
+
+[Zurück zur Übersicht](../README.md)
+
+Das Control Panel hat kein externes Sicherheitsaudit. Eine Lücke gefunden? Bitte vertraulich melden, siehe [SECURITY.md](../SECURITY.md).
+
+## Auswirkung auf den Docker-Host
+
+Ein dauerhaft laufender Container, ein eigenes Netz, ein offener Port. Kein Host-Netzwerk, keine Capabilities,
+kein Docker-Socket, kein Zugriff auf andere Container. Vom Host sieht er nur `custom-cert/`, `control/out/` und die
+zwei Secret-Dateien (nur lesend) sowie `control/in/`, wo er einen Auftrag für Update oder Backup ablegen kann. Höchstens 2 CPU-Kerne, 768 MB RAM, 100 Prozesse, 30 MB Logs.
+Beim Start und beim Backup läuft kurz ein zweiter Container ohne Netzwerk. Der optionale [Dienst](betrieb.md#dienst-für-backup-und-update) besteht aus
+systemd-Units auf dem Host. Ausgehend verbindet sich der Container nur mit RustDesk, dem DNS und, falls eingerichtet, dem
+Mailserver oder OIDC-Anbieter.
+
+| Port | Dienst | Im LAN offen |
+|---|---|---|
+| 443/tcp | Control Panel: API, Admin, RustDesk über wss | ja, der einzige |
+| 21115-21119 | RustDesk (hbbs, hbbr) | nein mit `install.sh`, von Hand geschlossen erst nach [Schritt 5](einrichtung.md#5-rustdesk-abschotten-erst-wenn-alle-clients-websocket-nutzen) |
+| 21114 | nicht verwenden: der Client entfernt ihn aus https-Adressen | nein |
+
+## Schutzmassnahmen
+
+- Nur TLS 1.2/1.3, kein HTTP-Listener, falscher Hostname wird abgelehnt, nur private Netze erlaubt.
+- Container: nicht root, Dateisystem nur lesbar, keine Capabilities, `no-new-privileges`.
+- Der CA-Schlüssel liegt in einem eigenen Volume, auf das der laufende Dienst keinen Zugriff hat.
+- Weitergeleitete IP-Header zählen nur von Proxys, die unter `/admin` eingetragen sind. Ohne Client-Adresse wird ein Proxy abgewiesen. Hängende Verbindungen werden nach 15 s getrennt.
+- OIDC mit PKCE, state, nonce, Browser-Bindung und Bestätigung des Geräts. Kein `none`/HS256.
+- Tokens nur als SHA-256 gespeichert, Passwörter mit scrypt, Adressbuch mit `secrets/data_key` verschlüsselt.
+- Geräte-IDs sind an die uuid des ersten Kontakts gebunden und brauchen eine Freigabe, durch einen Admin oder unter `/konto` durch den Besitzer.
+  Besitzer ist, wer sich auf dem Gerät als Erster in RustDesk anmeldet. Wird eine ID doppelt verwendet, entscheidet nur der Admin.
+  Besitzer können ihre Geräte auch entfernen, Sitzungen trennen und Geräte den Gruppen zuweisen, in denen sie Mitglied sind.
+
+## Bekannte Grenzen
+
+- RustDesk sendet Geräte- und Protokolldaten ohne Anmeldung, nur mit ID und uuid. Wer die uuid eines Geräts
+  kennt, kann dessen Daten fälschen. Wer eine ID zuerst meldet, belegt sie bis zum "Entfernen" in `/admin`.
+- Ein in authentik gesperrter Benutzer bleibt bis zu `TOKEN_DAYS` angemeldet. Sofort: "Überall abmelden".
+- Intern sind Verbindungen ohne Anmeldung möglich, solange «Rechte erzwingen» aus ist. Dort entscheiden hbbs-Key und Gerätepasswort.
+- Updates laufen als root und kommen vom Zweig `main` dieses Repositorys. Du vertraust damit dem Repository und seinem Besitzer. Wer das
+  nicht möchte, benutzt einen eigenen Fork und trägt ihn in `/opt/rustdesk-control-panel` mit `git remote set-url origin` ein.
+- «Überall abmelden» beendet alle Anmeldungen und trennt laufende Sitzungen; das Konto bleibt aktiv (nur auf freigegebenen Geräten, die diesen
+  API-Server eingetragen haben). RustDesk zeigt den Namen aber noch, bis es neu startet oder das Adressbuch aktualisiert.
+- Wiederherstellungscodes gelten nur im Browser, RustDesk nimmt beim zweiten Faktor nur sechs Ziffern an.
+- Admins haben Zugriff auf alle gemeinsamen Adressbücher, aber nicht auf persönliche.
+- Protokoll, Geräteliste und Benutzer liegen unverschlüsselt im Volume `data`.
+- Noch nicht enthalten: Strategien, Aufzeichnungs-Upload, Verbindungsnotizen.
+- OIDC (authentik) ist eingebaut und mit Tests abgedeckt, aber noch nicht mit einem echten authentik erprobt.

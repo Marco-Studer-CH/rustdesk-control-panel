@@ -1,0 +1,12 @@
+.env
+secrets/*
+!secrets/.gitkeep
+custom-cert/*
+!custom-cert/.gitkeep
+__pycache__/
+*.db*
+.venv/
+control/
+*.rcpbackup
+service.conf
+rustdesk-aus-backup*/
