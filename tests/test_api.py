@@ -1419,6 +1419,12 @@ def test_change_domain(net, monkeypatch):
     a = at("neu.firma.ch"); H = {"origin": "https://neu.firma.ch"}
     a.post("/admin/login", data={"name": "root", "password": "korrekt-pferd-batterie"}, headers=H); t = re.search(r'name="csrf" value="([^"]+)"', a.get("/admin").text)[1]
     r = a.post("/admin/domain", data={"csrf": t, "act": "remove", "domain": "rd.lan"}, headers=H); assert "222" in r.text and "hbbs -r neu.firma.ch" in r.text and len(m.cfg.hosts) == 2
+    # Mit install.sh eingerichtet: Der Schritt entfällt, die Compose-Datei gehört dort dem Control Panel
+    assert "<code>-r</code>" in a.get("/admin/zugriff").text
+    with monkeypatch.context() as mp:
+        mp.setattr(m.extra.hostjobs, "manages_rustdesk", lambda: True)
+        r = a.post("/admin/domain", data={"csrf": t, "act": "remove", "domain": "rd.lan"}, headers=H); assert "222" in r.text and "hbbs -r" not in r.text
+        assert "<code>-r</code>" not in a.get("/admin/zugriff").text
     assert a.post("/admin/domain", data={"csrf": t, "act": "remove", "domain": "rd.lan", "sure": "1"}, headers=H).status_code == 303
     assert c.get("/konto").status_code == 421 and a.get("/admin").status_code == 200
     # Healthcheck benutzt weiter den Namen aus .env, aber nur über Loopback

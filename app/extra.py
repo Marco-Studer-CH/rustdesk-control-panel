@@ -178,7 +178,7 @@ def tab_zugriff(request):
             "can_check": bool(m.single_proxies()), "domains": [{"name": h, "devs": m.db.one(
                 "SELECT COUNT(*) c FROM devices WHERE domain=? AND last_seen>?", h,
                 now() - 30 * 86400)["c"]} for h in m.cfg.hosts],
-            "users": people()}
+            "users": people(), "managed": hostjobs.manages_rustdesk()}
 
 
 def tab_mail(request):
@@ -494,7 +494,7 @@ async def domain_save(request: Request):
         if name == m.via(request):
             m.fail(400, "Du benutzt diese Domain gerade selbst. Öffne die Verwaltung über die neue")
         if form.get("sure") != "1":
-            return m.page("domain_remove.html", me=me, host=name, main=m.cfg.host, devs=m.db.all(
+            return m.page("domain_remove.html", me=me, host=name, main=m.cfg.host, managed=hostjobs.manages_rustdesk(), devs=m.db.all(
                 "SELECT id,info FROM devices WHERE domain=? AND last_seen>? ORDER BY id LIMIT 50",
                 name, now() - 30 * 86400), load=json.loads)
         m.save_domains([n for n in names if n != name])

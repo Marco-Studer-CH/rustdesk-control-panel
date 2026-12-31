@@ -26,8 +26,8 @@ Admins mit 2FA). Jeder gilt für sich, nur die Admin-Seite schaltet die Konto-Se
 ## Domain wechseln
 
 Unter `/admin` > Zugriff > Domain. Alte und neue Domain gelten gleichzeitig, bis du die alte entfernst; die Tabelle zeigt, wie
-viele Geräte noch über welche kommen. Vorher DNS und Reverse Proxy für die neue Domain einrichten, danach `hbbs -r` in der
-Compose-Datei von RustDesk anpassen. Ohne Reverse Proxy braucht es ein hochgeladenes Zertifikat, das beide Namen enthält.
+viele Geräte noch über welche kommen. Vorher DNS und Reverse Proxy für die neue Domain einrichten, bei einem
+RustDesk-Server ohne `install.sh` auch `hbbs -r` in dessen Compose-Datei anpassen. Ohne Reverse Proxy braucht es ein hochgeladenes Zertifikat, das beide Namen enthält.
 `API_HOST` in `.env` bleibt unverändert. Ausgesperrt? Zurück zur Domain aus `.env`:
 
     docker compose exec api python -m app.cli domain-reset && docker compose restart api
