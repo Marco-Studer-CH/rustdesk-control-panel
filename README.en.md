@@ -110,7 +110,7 @@ the proxy, never 21115-21119.
 ## Changing the domain
 
 Under "Access" > "Domain": add the new one, check it, make it the main domain, move the clients, then remove the old one. Both
-work in the meantime. Set up DNS and the reverse proxy first and change `hbbs -r` as well. Locked out? This returns to the
+work in the meantime. Set up DNS and the reverse proxy first (and `hbbs -r` in the compose file if you did not use `install.sh`). Locked out? This returns to the
 domain from `.env`:
 
     docker compose exec api python -m app.cli domain-reset && docker compose restart api

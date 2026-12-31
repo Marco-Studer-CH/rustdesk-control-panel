@@ -1,5 +1,12 @@
 # Änderungen
 
+## 1.0.2 (31.12.2026)
+
+- Domain wechseln: Auf Servern, die `install.sh` eingerichtet hat, entfällt der Schritt mit der Compose-Datei. Er war dort unnötig, und das
+  Control Panel hätte die Änderung bei einem Update überschrieben.
+- Anleitungen: Menüpfade korrigiert, `websocket-port` gibt es ab RustDesk 1.5.1 (nicht erst ab 1.5.3), `git clone` für die Einrichtung von
+  Hand ergänzt
+
 ## 1.0.1 (31.12.2026)
 
 Sicherheitskorrekturen, ein Update ist empfohlen.

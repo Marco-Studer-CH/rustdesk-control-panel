@@ -713,7 +713,7 @@
 "In der Compose-Datei des RustDesk-Servers bei hbbs die Adresse hinter": "In the compose file of the RustDesk server, for hbbs, change the address after",
 "Mehr als 4 Domains gehen nicht. Entferne zuerst eine alte": "More than 4 domains are not possible. Remove an old one first",
 "Neue Domain im DNS eintragen, intern und öffentlich, und im Reverse Proxy mit eigenem Zertifikat anlegen. Das Ziel bleibt gleich.": "Add the new domain to DNS, internal and public, and create it in the reverse proxy with its own certificate. The target stays the same.",
-"Prüfe ausserdem die Compose-Datei des RustDesk-Servers. Bei hbbs muss die neue Domain stehen, sonst scheitern Verbindungen über das Relay:": "Also check the compose file of the RustDesk server. hbbs must use the new domain, otherwise connections through the relay fail:",
+"Prüfe ausserdem die Compose-Datei des RustDesk-Servers. Bei hbbs muss die neue Domain stehen, denn Clients ohne eigenen Eintrag für den Relay-Server benutzen diese Adresse:": "Also check the compose file of the RustDesk server. hbbs must use the new domain, because clients without their own relay server entry use this address:",
 "Prüfen": "Check",
 "Prüfung für": "Check for",
 "Richte zuerst 2FA für dein eigenes Konto ein, sonst kommst du von aussen nicht hinein": "Set up 2FA for your own account first, otherwise you cannot get in from outside",

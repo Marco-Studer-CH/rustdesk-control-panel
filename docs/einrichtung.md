@@ -2,12 +2,13 @@
 
 [Zurück zur Übersicht](../README.md)
 
-Nur nötig, wenn du `install.sh` nicht benutzt, zum Beispiel neben einem bestehenden RustDesk-Server. Voraussetzung ist Docker mit Compose.
+Nur nötig, wenn du `install.sh` nicht benutzt, zum Beispiel neben einem bestehenden RustDesk-Server. Voraussetzung sind git und Docker mit Compose.
 
 ## 1. Vorbereiten
 
 Alle Befehle laufen als root (`su`), der Inhalt dieses Repositorys liegt in `/opt/rustdesk-control-panel`.
 
+    git clone https://github.com/Marco-Studer-CH/rustdesk-control-panel.git /opt/rustdesk-control-panel
     cd /opt/rustdesk-control-panel && ./setup.sh && nano .env
     ss -ltnp | grep ':443 '    # muss leer sein
 
@@ -37,7 +38,7 @@ Hat authentik ein Zertifikat einer eigenen CA: Datei in `custom-cert/` legen und
     docker compose cp certs:/ca/ca.crt ./control-panel-ca.crt
 
 **Einfacher mit einem öffentlichen Zertifikat** (z. B. Let's Encrypt aus Zoraxy oder Nginx Proxy Manager): unter
-`/admin` > Zertifikat hochladen, als ZIP oder PEM-Dateien. Es gilt sofort und ohne Neustart, liegt verschlüsselt in
+`/admin` > Zugriff > Zertifikat hochladen, als ZIP oder PEM-Dateien. Es gilt sofort und ohne Neustart, liegt verschlüsselt in
 der Datenbank, und die Clients brauchen keine CA. Nach jeder Erneuerung neu hochladen. Läuft es ab, gilt wieder
 die interne CA.
 
@@ -59,7 +60,7 @@ Danach pro Gerät, ohne Kommandozeile:
 Wer angemeldet ist, **braucht** WebSocket. Sonst verlangt RustDesk einen Schlüsseltausch, den der freie hbbs nicht
 kennt (`Failed to secure tcp: deadline has elapsed`).
 
-Port 443 ist wichtig: Bei jedem anderen Port braucht jeder Client zusätzlich `websocket-port` (ab 1.5.3).
+Port 443 ist wichtig: Bei jedem anderen Port braucht jeder Client zusätzlich `websocket-port` (ab 1.5.1).
 hbbs muss mit `-r <API_HOST>` laufen, damit auch das Relay über denselben Namen geht.
 
 ### Wie das mit dem freien hbbs funktioniert
@@ -68,14 +69,14 @@ Der freie hbbs lehnt Geräteanmeldungen über WebSocket ab. Das Control Panel ni
 Server: Anmeldung per UDP an 21116, Online-Status per TCP an 21115, der Rest an 21118 und 21119. Die Bildübertragung
 bleibt zwischen den Geräten Ende-zu-Ende verschlüsselt, das Control Panel kann sie nicht lesen. hbbs sieht für diese Geräte die
 IP des Control Panels. Den Schutz der Geräte-IDs übernimmt deshalb das Control Panel (gleiche uuid nötig, neuer Schlüssel nur von
-der bisherigen IP). Nach einer Neuinstallation eines Geräts hilft `/admin` > Entfernen.
+der bisherigen IP). Nach einer Neuinstallation eines Geräts hilft `/admin` > Geräte > Bearbeiten > «Gerät entfernen».
 
 ### Hinter einem Reverse Proxy
 
 Der Proxy spricht das Control Panel per **https** an, WebSocket muss eingeschaltet sein, der Host-Header bleibt `API_HOST`.
 Ziel ist `https://<Container-IP>:8443` (Proxy auf demselben Docker-Host) oder `https://<BIND_IP>:<HTTPS_PORT>`.
 Stabiler als die Container-IP, die sich ändern kann, ist `https://control-panel:8443` mit `proxy-net.yml` (siehe `.env`).
-Belegt der Proxy auf diesem Server 443, dann `HTTPS_PORT=21443` setzen. Die IP des Proxys unter `/admin` >
+Belegt der Proxy auf diesem Server 443, dann `HTTPS_PORT=21443` setzen. Die IP des Proxys unter `/admin` > Zugriff >
 Reverse Proxy eintragen und dort die Verbindung prüfen lassen. Der DNS-Name zeigt dann auf den Proxy. Geräte ohne WebSocket erreichen RustDesk so nicht mehr.
 
 ## 5. RustDesk abschotten (erst wenn alle Clients WebSocket nutzen)

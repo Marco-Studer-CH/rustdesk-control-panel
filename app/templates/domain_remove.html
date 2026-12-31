@@ -2,5 +2,5 @@
 {% block main %}<main class="single"><p><a href="/admin/zugriff#domain">Zurück zum Zugriff</a></p><h1>Domain entfernen?</h1><section class="card"><p><strong>{{ host }}</strong></p>
 <p>Clients, die noch diese Adresse eingetragen haben, verlieren sofort die Verbindung.</p>
 {% if devs %}<p class="error"><strong>Diese Geräte kamen in den letzten 30 Tagen noch darüber:</strong></p><ul>{% for d in devs %}<li><a href="/admin/device/{{ d.id }}">{{ d.id }} {{ load(d.info).hostname or "" }}</a></li>{% endfor %}</ul>{% else %}<p>In den letzten 30 Tagen kam kein Gerät mehr darüber.</p>{% endif %}
-<p>Prüfe ausserdem die Compose-Datei des RustDesk-Servers. Bei hbbs muss die neue Domain stehen, sonst scheitern Verbindungen über das Relay:</p><p><code>hbbs -r {{ main }}</code></p>
+{% if not managed %}<p>Prüfe ausserdem die Compose-Datei des RustDesk-Servers. Bei hbbs muss die neue Domain stehen, denn Clients ohne eigenen Eintrag für den Relay-Server benutzen diese Adresse:</p><p><code>hbbs -r {{ main }}</code></p>{% endif %}
 <form method="post" action="/admin/domain">{{ x.csrf(me) }}<input type="hidden" name="domain" value="{{ host }}"><input type="hidden" name="sure" value="1"><button class="danger" name="act" value="remove">Domain entfernen</button> <a class="button plain" href="/admin/zugriff#domain">Abbrechen</a></form></section></main>{% endblock %}

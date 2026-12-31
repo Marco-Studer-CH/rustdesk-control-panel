@@ -22,7 +22,7 @@ note_release() {     # für die Anzeige unter /admin
 }
 fetch() {
     git fetch --quiet origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH" || {
-        echo "GitHub ist nicht erreichbar oder der Deploy Key gilt nicht mehr. Nichts geändert."
+        echo "GitHub ist nicht erreichbar oder verweigert den Zugang. Nichts geändert."
         exit 1
     }
 }
