@@ -19,11 +19,12 @@
 <p>Nur diesen Adressen wird geglaubt, welcher Client dahinter steht. Trage nur Proxys ein, nicht dein ganzes LAN. Mit eingetragenem Proxy lautet die Adresse für Clients <strong>https://{{ cfg.host }}{% if cfg.fixed_port and cfg.fixed_port != "443" %}:{{ cfg.fixed_port }}{% endif %}</strong>.</p><button>Proxys speichern</button></form>
 {% if can_check %}<form method="post" action="/admin/proxy/check">{{ x.csrf(me) }}<button class="plain">Verbindung über den Proxy prüfen</button></form>{% endif %}</section>
 <section id="zertifikat" class="card"><h2>Zertifikat</h2>
-{% if tls.error %}<p class="error"><strong>Das hochgeladene Zertifikat ist nicht nutzbar:</strong> {{ tls.error | tr }}. Aktiv ist das der internen CA.</p>
+{% for text in certs %}<p class="error"><strong>{{ text | tr }}</strong></p>{% endfor %}
+{% if tls.error %}<p><span>Grund:</span> {{ tls.error | tr }}.</p>
 {% elif tls %}<p>Aktiv ist das hochgeladene Zertifikat, gültig bis <strong>{{ tls.until }}</strong> ({{ tls.days }} <span>Tage</span>).<br><span>Aussteller:</span> {{ tls.issuer }}</p>
-{% if tls.days < 21 %}<p class="error"><strong>Es läuft bald ab. Lade das erneuerte Zertifikat hoch.</strong></p>{% endif %}
 {% if not tls.trusted %}<p class="error">Nicht öffentlich vertrauenswürdig: Clients brauchen die passende CA.</p>{% endif %}
 {% else %}<p>Aktiv ist das Zertifikat der internen CA. {% if proxies %}Clients, die über deinen Reverse Proxy kommen, sehen dessen Zertifikat und merken davon nichts.{% else %}Jeder Client muss diese CA kennen.{% endif %}</p>{% endif %}
+{% for ip, host, until, good in proxy_certs %}<p><span>Reverse Proxy</span> {{ ip }}, {{ host }}: <span>Zertifikat gültig bis</span> <strong>{{ until | zeit }}</strong>{% if not good %}, <span>nicht öffentlich vertrauenswürdig oder für einen anderen Namen</span>{% endif %}</p>{% endfor %}
 <form method="post" action="/admin/cert" enctype="multipart/form-data">{{ x.csrf(me) }}
 <label>Zertifikat mit Kette und privater Schlüssel (PEM), einzeln oder als ZIP<input type="file" name="files" multiple required></label>
 <label class="check"><input type="checkbox" name="force" value="1"> Auch annehmen, wenn es nicht öffentlich vertrauenswürdig ist</label><button>Hochladen und aktivieren</button></form>

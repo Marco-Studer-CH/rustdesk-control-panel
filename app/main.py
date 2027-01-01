@@ -931,6 +931,7 @@ async def proxy_save(request: Request):
     db.run("INSERT OR REPLACE INTO meta VALUES('proxies',?)",
            box.seal({"nets": [str(n) for n in nets]}))
     proxies = nets
+    notify.recheck = True
     cfg.proxied = bool(nets)
     if not nets:  # ohne Proxy gibt es keinen Zugriff von aussen
         internet = account_outside = admin_outside = False
@@ -947,6 +948,7 @@ def single_proxies() -> list[str]:
 async def proxy_check(request: Request):
     await admin_post(request, 5)
     throttle(request, "proxycheck", 10, 60)
+    notify.recheck = True
     ips = single_proxies()
     if not ips:
         fail(400, "Trage zuerst die einzelne IP-Adresse deines Proxys ein (kein Netz)")
@@ -963,7 +965,8 @@ async def check_domain(host: str) -> list[tuple[bool, str]]:
         results = [await proxycheck.dns(host, ips)]
         for ip in ips[:3]:
             results += await proxycheck.check(
-                host, ip, port, lambda peer: any(address(peer) in n for n in proxies))
+                host, ip, port, lambda peer: any(address(peer) in n for n in proxies),
+                HSTS_MAX)
         return results
     results = [await proxycheck.dns(host, [cfg.bind_ip])] if cfg.bind_ip else []
     good = tls.covers(host) or not tls.leaf and host == cfg.env_host
@@ -989,6 +992,7 @@ def save_domains(names: list[str]) -> None:
     load_domains()
     tls.host = cfg.host
     tls.load()
+    notify.recheck = True
 
 
 async def root(request: Request):
@@ -1487,9 +1491,28 @@ HEADERS = {
     b"x-content-type-options": b"nosniff",
     b"referrer-policy": b"same-origin",
     b"cache-control": b"no-store",
-    # Nur für diese Domain, nicht für Unterdomains: dort laufen evtl. Dienste noch ohne TLS.
-    b"strict-transport-security": b"max-age=31536000",
 }
+HSTS = b"strict-transport-security"
+HSTS_MAX = 7 * 86400
+
+
+def hsts(peer, headers: list) -> bytes:
+    """Wie lange der Browser auf gültigem TLS besteht. Solange lässt er keine Ausnahme zu, auch nicht für
+    die interne CA. Darum endet die Frist einen Tag vor dem Zertifikat, das der Browser sieht, und ist
+    0 (löscht die gespeicherte Frist), wenn es unbekannt oder nicht öffentlich vertrauenswürdig ist."""
+    host = dict(headers).get(b"host", b"").decode("latin-1").lower().rsplit(":", 1)[0]
+    until = 0
+    if any(peer in net for net in proxies):
+        sent = [v for k, v in headers if k == b"x-forwarded-for"]
+        last = address(sent[-1].decode("latin-1").split(",")[-1]) if sent else None
+        # Steht noch ein Proxy davor, sieht der Browser dessen Zertifikat, und das kennen wir nicht.
+        if not any(last in net for net in proxies if last):
+            end, good = notify.proxy_certs.get((str(peer), host), (0, False))
+            until = end if good else 0
+    elif tls.info.get("trusted") and tls.covers(host):
+        until = int(tls.leaf.not_valid_after_utc.timestamp())
+    # Nur für diese Domain, nicht für Unterdomains: dort laufen evtl. Dienste noch ohne TLS.
+    return b"max-age=%d" % min(max(until - 86400 - now(), 0), HSTS_MAX)
 
 
 def internal(ip) -> bool:
@@ -1581,7 +1604,7 @@ class Gate:
         async def wrapped(msg):
             if msg["type"] == "http.response.start":
                 keep = [h for h in msg["headers"] if h[0].lower() not in HEADERS]
-                msg["headers"] = keep + list(HEADERS.items())
+                msg["headers"] = [*keep, *HEADERS.items(), (HSTS, hsts(peer, scope["headers"]))]
             await send(msg)
         app = PlainTextResponse(tr(why), status) if status else self.app
         await app(scope, receive, wrapped)
@@ -1708,6 +1731,7 @@ def create_app(transport=None):
     cut.clear()
     cutting.clear()
     notify.down.clear()
+    notify.proxy_certs, notify.recheck = {}, True
     setups.clear()
     limiter = Limiter()
     app = Starlette(routes=ROUTES, lifespan=lifespan, exception_handlers={

@@ -38,8 +38,10 @@ Mailserver oder OIDC-Anbieter.
 ## Schutzmassnahmen
 
 - Nur TLS 1.2/1.3, kein HTTP-Listener, falscher Hostname wird abgelehnt, nur private Netze erlaubt. Antworten mit CSP, `nosniff`, `no-store` und HSTS (für die eigene Domain).
-  Mit HSTS lässt der Browser ein Jahr lang keine Ausnahme für ungültige Zertifikate und kein HTTP auf diesem Namen zu, auch nicht auf
-  anderen Ports. Läuft das Zertifikat ab, zuerst dieses erneuern oder die interne CA auf dem Gerät installieren.
+  Solange HSTS im Browser gespeichert ist, lässt er für diesen Namen kein HTTP und keine Ausnahme für ungültige Zertifikate zu, auch nicht
+  auf anderen Ports. Damit ein abgelaufenes Zertifikat niemanden aussperrt, gilt es höchstens 7 Tage und endet einen Tag vor dem Zertifikat,
+  das der Browser sieht. Ist dieses unbekannt oder nicht öffentlich vertrauenswürdig, wird HSTS gelöscht. Das ist eine bewusste Abweichung:
+  OWASP ASVS 5.0 (3.4.1) verlangt mindestens ein Jahr und ab Stufe 2 auch die Unterdomains.
 - Container: nicht root, Dateisystem nur lesbar, keine Capabilities, `no-new-privileges`.
 - Der CA-Schlüssel liegt in einem eigenen Volume, auf das der laufende Dienst keinen Zugriff hat.
 - Weitergeleitete IP-Header zählen nur von Proxys, die unter `/admin` eingetragen sind. Ohne Client-Adresse wird ein Proxy abgewiesen. Hängende Verbindungen werden nach 15 s getrennt.
