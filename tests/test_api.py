@@ -1506,7 +1506,7 @@ def test_hsts_ends_with_own_certificate(env, tmp_path, monkeypatch):
     use(60); assert not m.tls.info["trusted"] and age(c) == 0  # eigene CA
     monkeypatch.setattr("app.tls.certifi.where", lambda: str(tmp_path / "ca.pem"))
     use(60); assert age(c) == 7 * 86400 and not m.notify.cert_warnings()
-    use(3); assert 2 * 86400 - 5 <= age(c) <= 2 * 86400 and "läuft in 2 Tagen ab" in m.notify.cert_warnings()[0][1]
+    use(3); assert 2 * 86400 - 5 <= age(c) <= 2 * 86400 and f"läuft am {m.local_time(now() + 3 * 86400, '%d.%m.%Y')} ab" in m.notify.cert_warnings()[0][1]
     use(0.5); assert age(c) == 0
     use(-1); assert age(c) == 0 and m.tls.ctx is None and "interne" in m.notify.cert_warnings()[0][1]
 
@@ -1552,7 +1552,7 @@ def test_proxy_certificate_is_watched(env, tmp_path, monkeypatch):
     seen[0] = (now() + 5 * 86400 + 60, True); asyncio.run(notify.check_certs())
     assert 4 * 86400 <= age(c, **via) <= 4 * 86400 + 60
     for page in ("/admin", "/admin/zugriff"):
-        assert "für rd.lan läuft in 5 Tagen ab" in c.get(page, headers=via).text and not notify.settings()
+        assert f"für rd.lan läuft am {m.local_time(seen[0][0], '%d.%m.%Y')} ab" in c.get(page, headers=via).text and not notify.settings()
     seen[0] = gone; asyncio.run(notify.check_certs())
     assert age(c, **via) == 0 and "ist abgelaufen" in c.get("/admin", headers=via).text
 
@@ -1687,3 +1687,81 @@ def test_waiting_connections_are_capped(env, monkeypatch):
         await first; third.cancel(); await asyncio.gather(third, return_exceptions=True)
         assert not m.ws_waiting and not m.ws_open
     asyncio.run(run())
+
+
+@pytest.fixture
+def port(env, tmp_path, monkeypatch):
+    """Der echte Server mit TLS auf einem freien Port, mit kleinen Grenzen."""
+    import threading
+    from app import serve
+    _, crt, key = real_cert(real_cert(None, "CA", 400)[0], "rd.lan", 100)
+    (tmp_path / "server.crt").write_bytes(crt); (tmp_path / "server.key").write_bytes(key)
+    for name, value in dict(TLS_WAITING=20, IDLE_WAITING=10, ACCEPTS=8, TLS_SECONDS=1).items():
+        monkeypatch.setattr(serve, name, value)
+    monkeypatch.setattr(serve.GuardedH11, "alive", {})
+    server = serve.build(env[2], str(tmp_path), "127.0.0.1", 0)
+    thread = threading.Thread(target=serve.run, args=(server,), daemon=True); thread.start()
+    while not server.started: time.sleep(0.01)
+    yield serve.GuardedH11.door.getsockname()[1]
+    server.should_exit = True; thread.join(10); serve.GuardedH11.door = None
+
+
+def dial(port, ip="127.0.0.1", tls=True):
+    import socket, ssl
+    s = socket.create_connection(("127.0.0.1", port), 5, (ip, 0))
+    if not tls: return s
+    ctx = ssl.create_default_context(); ctx.check_hostname = False; ctx.verify_mode = ssl.CERT_NONE
+    return ctx.wrap_socket(s)
+
+
+def alive(s):
+    s.sendall(b"GET /healthz HTTP/1.1\r\nHost: x\r\n\r\n")
+    got = b""
+    while not got.endswith(b"\r\n\r\nok") and (part := s.recv(4096)): got += part
+    return got.startswith(b"HTTP/1.1 200")
+
+
+def test_one_device_cannot_fill_the_server(port):
+    """Offene Verbindungen ohne TLS oder ohne Anfrage verdrängen nur die eigenen, nicht die anderer."""
+    from app import serve
+    other = dial(port, "127.0.0.2"); assert alive(other)
+    half = dial(port, "127.0.0.2", tls=False)
+    for tls in (False, True):
+        held = [dial(port, "127.0.0.3", tls) for _ in range(60)]
+        time.sleep(0.3)
+        assert len(serve.GuardedH11.door.waiting) <= 20 and len(serve.GuardedH11.alive) <= 10
+        if not tls:
+            held[-1].settimeout(0.1); held[0].settimeout(0.1); half.settimeout(0.1)
+            for s in (held[-1], half):
+                with pytest.raises(TimeoutError): s.recv(1)   # die neusten und die der anderen bleiben
+            assert held[0].recv(1) == b""
+        assert alive(other) and alive(dial(port, "127.0.0.4")) and alive(dial(port, "127.0.0.3"))
+        for s in held: s.close()
+    other.close(); half.close()
+
+
+def test_many_clients_behind_one_address(port):
+    """Reverse Proxy und NAT: Viele Clients kommen von derselben Adresse und werden alle bedient."""
+    from concurrent.futures import ThreadPoolExecutor
+    def one(_):
+        with dial(port) as s: return alive(s)
+    with ThreadPoolExecutor(8) as pool:
+        assert all(pool.map(one, range(150)))
+
+
+def test_tls_must_start_soon(port):
+    from app import serve
+    s = dial(port, tls=False); begun = time.monotonic()
+    assert s.recv(1) == b"" and 0.8 < time.monotonic() - begun < 3 and not serve.GuardedH11.door.waiting
+
+
+def test_expired_certificate_is_dropped_at_once(port):
+    """Nicht erst beim stündlichen Aufräumen: Schon die nächste Verbindung bekommt wieder die interne CA."""
+    from cryptography import x509
+    _, crt, key = real_cert(real_cert(None, "Eigene", 400)[0], "rd.lan", 1.5 / 86400)
+    m.tls.db.run("INSERT OR REPLACE INTO meta VALUES('tls',?)", m.box.seal({"chain": crt.decode(), "key": key.decode()})); m.tls.load()
+    def issuer():
+        with dial(port) as s: return x509.load_der_x509_certificate(s.getpeercert(True)).issuer.rfc4514_string()
+    assert issuer() == "CN=Eigene"
+    time.sleep(2)
+    assert issuer() == "CN=CA" and "nicht mehr nutzbar" in m.notify.cert_warnings()[0][1]

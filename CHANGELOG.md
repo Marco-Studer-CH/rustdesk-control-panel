@@ -1,5 +1,16 @@
 # Änderungen
 
+## 1.0.7 (01.01.2027)
+
+Sicherheitskorrektur. Ein Update ist empfohlen.
+
+- Sehr viele offene Verbindungen eines Geräts aus einem erlaubten internen Netz konnten das Control Panel vorübergehend unerreichbar machen.
+  Daten waren nicht betroffen. Im Test liess sich das von aussen über einen Reverse Proxy nicht auslösen. Neu sind Verbindungen schon während des
+  TLS-Aufbaus begrenzt, und ein einzelnes Gerät verdrängt nur noch seine eigenen.
+- Läuft ein hochgeladenes Zertifikat ab, gilt ab der nächsten Verbindung wieder die interne CA, nicht erst nach bis zu einer Stunde.
+- Warnungen zu Zertifikaten nennen das Ablaufdatum statt der Anzahl Tage.
+- Das englische README beschreibt neu abgelaufene Zertifikate, HSTS und die Passwortregeln.
+
 ## 1.0.6 (01.01.2027)
 
 - Passwortprüfung: Statt weniger Beispiele werden jetzt die 10000 häufigsten Passwörter ab 12 Zeichen abgelehnt, dazu häufige Wörter mit

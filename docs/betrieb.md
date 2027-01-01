@@ -37,7 +37,7 @@ RustDesk-Server ohne `install.sh` auch `hbbs -r` in dessen Compose-Datei anpasse
 Die Verwaltung warnt 14 Tage vorher beim Zertifikat des Reverse Proxys und 21 Tage vorher beim eigenen, auf der Übersicht, unter Zugriff und
 per E-Mail, wenn der Versand eingerichtet ist. Beim Proxy geht das nur, wenn er mit einzelner IP-Adresse eingetragen ist, nicht als Netz.
 
-- **Hochgeladenes Zertifikat:** Das Control Panel nimmt automatisch wieder das der internen CA. Der Browser warnt dann, lässt aber eine
+- **Hochgeladenes Zertifikat:** Ab der nächsten Verbindung nimmt das Control Panel automatisch wieder das der internen CA. Der Browser warnt dann, lässt aber eine
   Ausnahme zu. Danach unter Zugriff ein neues Zertifikat hochladen.
 - **Zertifikat auf dem Reverse Proxy:** dort erneuern. Bis dahin kommst du mit einer Ausnahme im Browser hinein.
 - **Proxy ganz ausgefallen:** Auf deinem Computer in der hosts-Datei den Namen auf den Server zeigen lassen, zum Beispiel
@@ -46,7 +46,7 @@ per E-Mail, wenn der Versand eingerichtet ist. Beim Proxy geht das nur, wenn er 
   Proxy. Nimm einen Browser, in dem du die Seite noch nie geöffnet hast. Jeder Besuch mit gültigem Zertifikat ersetzt die alte Frist.
 
 Schalte HSTS im Reverse Proxy für diese Domain **nicht** ein (Nginx Proxy Manager setzt dort zwei Jahre). Die Prüfung unter Zugriff >
-Reverse Proxy meldet das. RustDesk-Clients brauchen in der Regel ein gültiges Zertifikat, für sie zählt also das Erneuern.
+Reverse Proxy meldet das. Verhindern kann es das Control Panel nicht: Der Browser bekommt dann beide Werte, und der des Proxys kann ihn aussperren. RustDesk-Clients brauchen in der Regel ein gültiges Zertifikat, für sie zählt also das Erneuern.
 
 ## Gruppen und Rechte
 

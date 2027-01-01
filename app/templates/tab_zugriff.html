@@ -21,7 +21,7 @@
 <section id="zertifikat" class="card"><h2>Zertifikat</h2>
 {% for text in certs %}<p class="error"><strong>{{ text | tr }}</strong></p>{% endfor %}
 {% if tls.error %}<p><span>Grund:</span> {{ tls.error | tr }}.</p>
-{% elif tls %}<p>Aktiv ist das hochgeladene Zertifikat, gültig bis <strong>{{ tls.until }}</strong> ({{ tls.days }} <span>Tage</span>).<br><span>Aussteller:</span> {{ tls.issuer }}</p>
+{% elif tls %}<p>Aktiv ist das hochgeladene Zertifikat, gültig bis <strong>{{ tls.until }}</strong>.<br><span>Aussteller:</span> {{ tls.issuer }}</p>
 {% if not tls.trusted %}<p class="error">Nicht öffentlich vertrauenswürdig: Clients brauchen die passende CA.</p>{% endif %}
 {% else %}<p>Aktiv ist das Zertifikat der internen CA. {% if proxies %}Clients, die über deinen Reverse Proxy kommen, sehen dessen Zertifikat und merken davon nichts.{% else %}Jeder Client muss diese CA kennen.{% endif %}</p>{% endif %}
 {% for ip, host, until, good in proxy_certs %}<p><span>Reverse Proxy</span> {{ ip }}, {{ host }}: <span>Zertifikat gültig bis</span> <strong>{{ until | zeit }}</strong>{% if not good %}, <span>nicht öffentlich vertrauenswürdig oder für einen anderen Namen</span>{% endif %}</p>{% endfor %}

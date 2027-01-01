@@ -18,7 +18,8 @@ aussen getrennt) wurde unter anderem getestet:
 - In 1.0.4 gehärtet: Abgleich neuer Passwörter gegen häufige, HSTS-Header, Einmalcode der 2FA nur noch einmal gültig,
   Schutz gegen Überlastung durch angenommene, aber nicht angemeldete Verbindungen.
 
-Gefundene Punkte sind in Version 1.0.4 behoben. In 1.0.6 kamen die grössere Passwortliste und der Deckel für wartende Verbindungen dazu.
+Gefundene Punkte sind in Version 1.0.4 behoben. In 1.0.6 kamen die grössere Passwortliste und der Deckel für wartende Verbindungen dazu,
+in 1.0.7 die Grenzen für Verbindungen schon vor und während des TLS-Aufbaus.
 
 ## Auswirkung auf den Docker-Host
 
@@ -44,7 +45,9 @@ Mailserver oder OIDC-Anbieter.
   OWASP ASVS 5.0 (3.4.1) verlangt mindestens ein Jahr und ab Stufe 2 auch die Unterdomains.
 - Container: nicht root, Dateisystem nur lesbar, keine Capabilities, `no-new-privileges`.
 - Der CA-Schlüssel liegt in einem eigenen Volume, auf das der laufende Dienst keinen Zugriff hat.
-- Weitergeleitete IP-Header zählen nur von Proxys, die unter `/admin` eingetragen sind. Ohne Client-Adresse wird ein Proxy abgewiesen. Hängende Verbindungen werden nach 15 s getrennt.
+- Weitergeleitete IP-Header zählen nur von Proxys, die unter `/admin` eingetragen sind. Ohne Client-Adresse wird ein Proxy abgewiesen. Ein TLS-Aufbau, der
+  nicht fertig wird, endet nach 10 s, eine Verbindung ohne fertige Anfrage nach 15 s. Warten zu viele gleichzeitig, weicht zuerst die älteste
+  der Adresse mit den meisten. Eine feste Grenze pro Adresse gibt es dabei nicht, denn hinter Reverse Proxy oder NAT kommen viele Clients von derselben.
 - Neue Passwörter brauchen 12 Zeichen. Abgelehnt werden die 10000 häufigsten dieser Länge, häufige Wörter mit Ziffern oder Zeichen darum,
   Tastaturfolgen, Wiederholungen sowie Benutzername und Domain. Die [Liste](../app/weakpw.txt) liegt bei, es wird kein Dienst im Internet
   gefragt. Das ist kein Abgleich mit allen bekannten Datenlecks. Bestehende Passwörter bleiben gültig.
