@@ -172,6 +172,9 @@ class Tls:
                      "days": (end - dt.datetime.now(dt.timezone.utc)).days,
                      "trusted": trusted(chain, self.host)}
 
+    def expired(self) -> bool:
+        return self.leaf is not None and dt.datetime.now(dt.timezone.utc) >= self.leaf.not_valid_after_utc
+
     def covers(self, host: str) -> bool:
         """Gilt das hochgeladene Zertifikat für diesen Namen? Die interne CA kann nur einen."""
         return self.leaf is not None and _covers(self.leaf, host)

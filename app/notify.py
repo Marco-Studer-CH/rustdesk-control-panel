@@ -164,7 +164,7 @@ def cert_warnings() -> list[tuple[str, str]]:
         out.append(("eigenes abgelaufen", "Das hochgeladene Zertifikat ist nicht mehr nutzbar, meist weil es abgelaufen "
                                "ist. Aktiv ist das der internen CA. Lade ein gültiges hoch."))
     elif m.tls.info and m.tls.info["days"] < 21:
-        out.append(("eigenes", f"Das hochgeladene Zertifikat läuft in {m.tls.info['days']} Tagen ab."))
+        out.append(("eigenes", f"Das hochgeladene Zertifikat läuft am {m.local_time(m.tls.leaf.not_valid_after_utc.timestamp(), '%d.%m.%Y')} ab."))
     base = _base()
     if not m.tls.leaf and base and (base - now()) // 86400 < 21:
         out.append(("intern", "Das Zertifikat dieses Servers läuft bald ab oder ist abgelaufen. Erneuere es auf "
@@ -176,8 +176,8 @@ def cert_warnings() -> list[tuple[str, str]]:
             out.append((f"{ip} {host} abgelaufen", f"Das Zertifikat auf dem Reverse Proxy {ip} für {host} ist abgelaufen. "
                                                    "Erneuere es im Proxy."))
         elif days < 14:
-            out.append((f"{ip} {host}", f"Das Zertifikat auf dem Reverse Proxy {ip} für {host} läuft in {days} "
-                                        "Tagen ab. Normalerweise erneuert es der Proxy selbst, prüfe ihn."))
+            out.append((f"{ip} {host}", f"Das Zertifikat auf dem Reverse Proxy {ip} für {host} läuft am "
+                                        f"{m.local_time(until, '%d.%m.%Y')} ab. Normalerweise erneuert es der Proxy selbst, prüfe ihn."))
     return out
 
 

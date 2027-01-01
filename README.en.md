@@ -16,7 +16,7 @@ firewall and a reverse proxy.
 > Standalone project for RustDesk servers. Reviewed internally against OWASP ASVS 5.0. Tested among other things: permissions on all
 > admin and account routes, CSRF and origin checks, access only to one's own devices and address books, session rotation and logout,
 > 2FA for admin access from outside, CSV export hardened against formula injection, rejection of ambiguous RustDesk messages, a
-> common-password check, HSTS, single-use TOTP codes and overload protection (hardened in 1.0.4).
+> common-password check, HSTS, single-use TOTP codes and overload protection (hardened in 1.0.4, 1.0.6 and 1.0.7).
 > **Use from the internet at your own risk.**
 
 ![Device list with an active session in the administration](docs/bilder/devices.png)
@@ -118,6 +118,27 @@ work in the meantime. Set up DNS and the reverse proxy first (and `hbbs -r` in t
 domain from `.env`:
 
     docker compose exec api python -m app.cli domain-reset && docker compose restart api
+
+## Expired certificate
+
+The administration warns 14 days ahead for the certificate on the reverse proxy (only if the proxy is entered as a single IP address) and 21
+days ahead for an uploaded one or the one of the internal CA, also by email if that is set up.
+
+- **Uploaded certificate:** from the next connection on, the control panel uses its internal CA again. The browser warns but allows an
+  exception. Then upload a new certificate under "Access".
+- **Certificate on the reverse proxy:** renew it there. Until then an exception in the browser lets you in.
+- **No exception offered:** the browser still remembers an HSTS period, for example from version 1.0.4 or 1.0.5 or from the proxy. Use a browser
+  that has never opened the page.
+
+The control panel limits HSTS to 7 days and ends it one day before the certificate does. Leave HSTS **off** in the reverse proxy for this domain
+(Nginx Proxy Manager sets two years): the browser would then receive both values. The check under "Access" reports it. RustDesk clients
+usually need a valid certificate, so renewing it is what counts.
+
+## Passwords
+
+New passwords need 12 characters and must not be easy to guess: the 10,000 most common ones of that length are refused, as are common words
+with digits added, keyboard sequences, repetitions, the user name and the domain. This also applies to the first administrator in
+`install.sh`. Existing passwords stay valid.
 
 ## Permissions
 
