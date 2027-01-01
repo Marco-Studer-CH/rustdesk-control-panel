@@ -11,10 +11,20 @@ import base64
 import getpass
 import os
 import sys
+from urllib.parse import urlsplit
 
 from starlette.exceptions import HTTPException
 
 from .core import DB, Box, _secret, hash_password, now
+from .weakpw import weak_password
+
+WEAK = 3  # Exit-Code: install.sh fragt dann nach einem anderen Passwort
+
+
+def refuse_weak(name: str, pw: str) -> None:
+    if weak_password(pw, name, urlsplit(os.environ.get("PUBLIC_URL", "")).hostname or ""):
+        print("Dieses Passwort ist zu leicht zu erraten. Wähle ein anderes", file=sys.stderr)
+        raise SystemExit(WEAK)
 
 
 def set_admin(db: DB, name: str, pw: str) -> None:
@@ -45,6 +55,7 @@ def setup(lines: list[str]) -> None:
     if name:
         if not web.DEVICE_ID.fullmatch(name) or not 12 <= len(pw) <= 1024:
             raise SystemExit("Name ungültig oder Passwort zu kurz (mindestens 12 Zeichen)")
+        refuse_weak(name, pw)
         set_admin(db, name, pw)
     if proxies == "-":  # ohne Proxy gibt es keinen Zugriff von aussen, wie in der Verwaltung
         db.run("DELETE FROM meta WHERE name IN ('proxies','internet','account_outside','admin_outside')")
@@ -67,6 +78,7 @@ def main() -> None:
     pw = getpass.getpass("Passwort (mind. 12 Zeichen): ")
     if len(pw) < 12 or pw != getpass.getpass("Wiederholen: "):
         raise SystemExit("Passwort zu kurz oder nicht gleich")
+    refuse_weak(sys.argv[2], pw)
     set_admin(DB(os.environ.get("DB_PATH", "/data/panel.db")), sys.argv[2], pw)
     print("Gespeichert")
 

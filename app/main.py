@@ -49,6 +49,7 @@ MAX_TAGS = 200
 MAX_PENDING = 200
 WS_MAX = 64 * 1024 * 1024  # gleiche Grenze wie RustDesk
 WS_PER_IP = 40
+WS_WAITING = 200  # von aussen, noch ohne gültige erste Nachricht. Der Rest der 400 Plätze bleibt frei
 NETS = [ipaddress.ip_network(n) for n in
         ("127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7", "::1/128")]
 SESSION_SECONDS = 8 * 3600
@@ -1330,6 +1331,7 @@ async def admin_action(request: Request):
 # ---------- RustDesk über WebSocket (wss) ----------
 
 ws_open: dict[str, int] = {}
+ws_waiting: set[object] = set()
 
 
 def ws_device_allowed(did: str, uuid: str, pk: bytes, ip: str) -> bool:
@@ -1362,6 +1364,10 @@ class Policy:
     def __init__(self, ip: str, external: bool) -> None:
         self.ip, self.external = ipkey(ip), external
         self.real_ip = ip
+
+    def accepted(self) -> None:
+        """Die erste Nachricht ist geprüft, die Verbindung zählt nicht mehr als wartend."""
+        ws_waiting.discard(self)
 
     def owns(self, did: str, uuid: str, pk: bytes) -> bool:
         return ws_device_allowed(did, uuid, pk, self.real_ip)
@@ -1440,9 +1446,11 @@ async def ws_proxy(ws: WebSocket):
     if not target or ws.headers.get("origin", cfg.public_url) not in cfg.origins:
         return await ws.close(1008)
     policy, slot = Policy(ip, outside(ws)), ipkey(ip)
-    if ws_open.get(slot, 0) >= WS_PER_IP:
+    if ws_open.get(slot, 0) >= WS_PER_IP or policy.external and len(ws_waiting) >= WS_WAITING:
         return await ws.close(1013)
     ws_open[slot] = ws_open.get(slot, 0) + 1
+    if policy.external:
+        ws_waiting.add(policy)
     try:
         if kind == "id":
             await gateway.rendezvous(ws, gateway.Hbbs(target), ip, policy)
@@ -1461,6 +1469,7 @@ async def ws_proxy(ws: WebSocket):
             log.warning("RustDesk (%s) unter %s: %s %s", kind, target, type(exc).__name__,
                         exc if isinstance(exc, gateway.Bad) else "")
     finally:
+        policy.accepted()
         ws_open[slot] -= 1
         if not ws_open[slot]:
             del ws_open[slot]

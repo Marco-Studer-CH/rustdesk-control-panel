@@ -1,5 +1,13 @@
 # Änderungen
 
+## 1.0.6 (01.01.2027)
+
+- Passwortprüfung: Statt weniger Beispiele werden jetzt die 10000 häufigsten Passwörter ab 12 Zeichen abgelehnt, dazu häufige Wörter mit
+  angehängten Ziffern. Bestehende Passwörter bleiben gültig.
+- Die Prüfung gilt neu auch für das erste Admin-Konto in `install.sh`, das gleich bei der Eingabe neu fragt, und für das Notfallkonto.
+- Die Zahl der wartenden Verbindungen von aussen ist begrenzt, damit die Verwaltung im internen Netz immer Platz hat.
+- Die Sicherheitsdoku erklärt, was HSTS bei einem abgelaufenen Zertifikat bedeutet.
+
 ## 1.0.5 (01.01.2027)
 
 - README und Sicherheitsdoku nennen neu kurz, was intern nach OWASP ASVS 5.0 geprüft wurde.

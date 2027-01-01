@@ -1478,7 +1478,7 @@ def test_weak_password_rejected(env):
     """F2 (ASVS V6.2.4/V6.2.11): häufige, wiederholte und projektbezogene Passwörter abweisen."""
     from app.weakpw import weak_password
     for bad in ("passwordpassword", "123456789012", "abcabcabcabc", "rustdesk-panel12",
-                "qwertyuiop1234"):
+                "qwertyuiop1234", "password12345", "Welcome12345", "iloveyou1234", "!!Princess2026", "1234567890123"):
         assert weak_password(bad, "root", "rd.lan"), bad
     for good in ("korrekt-pferd-batterie", "neues-passwort-1", "lang-genug-123", "T7x!muede-wald"):
         assert not weak_password(good, "root", "rd.lan"), good
@@ -1546,3 +1546,51 @@ def test_relay_external_idle_closes_without_upstream(monkeypatch):
     ws = WS()
     asyncio.run(g.forward(ws, "host:1", "relay", "203.0.113.9", 1000, None, Pol()))
     assert ws.accepted and not opened  # angenommen, aber keine Upstream-Verbindung, sauber beendet
+
+
+def test_weak_password_list():
+    """ASVS V6.2.4: mindestens 3000 häufige Passwörter, die zur Passwortregel passen."""
+    from app import weakpw
+    assert len(weakpw.COMMON) > 12000 and all(re.fullmatch("[0-9a-f]{12}", x) for x in weakpw.COMMON)
+
+
+def test_cli_refuses_weak_password(env, monkeypatch, capsys):
+    """Das erste Admin-Passwort und das Notfallkonto gehen durch dieselbe Prüfung."""
+    from app import cli
+    monkeypatch.setenv("DB_PATH", m.cfg.db_path)
+    before = m.db.one("SELECT COUNT(*) c FROM users")["c"]
+    with pytest.raises(SystemExit) as stop:
+        cli.setup(["chefin", "welcome12345", "", ""])
+    assert stop.value.code == cli.WEAK and "zu erraten" in capsys.readouterr().err
+    monkeypatch.setattr(cli.getpass, "getpass", lambda _: "chefin-2026-ok")
+    monkeypatch.setattr(cli.sys, "argv", ["cli", "admin", "chefin"])
+    with pytest.raises(SystemExit) as stop:
+        cli.main()
+    assert stop.value.code == cli.WEAK and m.db.one("SELECT COUNT(*) c FROM users")["c"] == before
+
+
+def test_waiting_connections_are_capped(env, monkeypatch):
+    """Wartende Verbindungen von aussen belegen nur einen Teil der Plätze, interne betrifft das nicht."""
+    m.cfg.ws = {"id": "", "relay": "127.0.0.1:1"}
+    monkeypatch.setattr(m, "WS_WAITING", 1)
+    monkeypatch.setattr(m, "internet", True)
+    monkeypatch.setattr(m.gateway, "FIRST_RELAY", 0.3)
+    class WS:
+        path_params, headers = {"kind": "relay"}, {}
+        def __init__(self): self.accepts, self.codes = 0, []
+        async def accept(self): self.accepts += 1
+        async def receive(self): await asyncio.sleep(60)
+        async def close(self, code): self.codes.append(code)
+    monkeypatch.setattr(m, "client_ip", lambda ws: "203.0.113.9")
+    async def run():
+        monkeypatch.setattr(m, "outside", lambda ws: True)
+        one, two, inner = WS(), WS(), WS()
+        first = asyncio.create_task(m.ws_proxy(one)); await asyncio.sleep(0.05)
+        await m.ws_proxy(two)
+        assert one.accepts == 1 and two.accepts == 0 and two.codes == [1013]
+        monkeypatch.setattr(m, "outside", lambda ws: False)
+        third = asyncio.create_task(m.ws_proxy(inner)); await asyncio.sleep(0.05)
+        assert inner.accepts == 1
+        await first; third.cancel(); await asyncio.gather(third, return_exceptions=True)
+        assert not m.ws_waiting and not m.ws_open
+    asyncio.run(run())

@@ -15,10 +15,10 @@ aussen getrennt) wurde unter anderem getestet:
 - Zugriff von aussen: Für Admins ist 2FA nötig, gefälschte Weiterleitungs-Header bleiben wirkungslos, Pfad- und Host-Tricks laufen ins Leere.
 - Der CSV-Export ist gegen Formelinjektion abgesichert.
 - Mehrdeutige RustDesk-Nachrichten, die «Rechte erzwingen» umgehen wollten, werden abgewiesen.
-- In 1.0.4 gehärtet: Abgleich neuer Passwörter gegen häufige Listen, HSTS-Header, Einmalcode der 2FA nur noch einmal gültig,
+- In 1.0.4 gehärtet: Abgleich neuer Passwörter gegen häufige, HSTS-Header, Einmalcode der 2FA nur noch einmal gültig,
   Schutz gegen Überlastung durch angenommene, aber nicht angemeldete Verbindungen.
 
-Gefundene Punkte sind in Version 1.0.4 behoben.
+Gefundene Punkte sind in Version 1.0.4 behoben. In 1.0.6 kamen die grössere Passwortliste und der Deckel für wartende Verbindungen dazu.
 
 ## Auswirkung auf den Docker-Host
 
@@ -38,9 +38,14 @@ Mailserver oder OIDC-Anbieter.
 ## Schutzmassnahmen
 
 - Nur TLS 1.2/1.3, kein HTTP-Listener, falscher Hostname wird abgelehnt, nur private Netze erlaubt. Antworten mit CSP, `nosniff`, `no-store` und HSTS (für die eigene Domain).
+  Mit HSTS lässt der Browser ein Jahr lang keine Ausnahme für ungültige Zertifikate und kein HTTP auf diesem Namen zu, auch nicht auf
+  anderen Ports. Läuft das Zertifikat ab, zuerst dieses erneuern oder die interne CA auf dem Gerät installieren.
 - Container: nicht root, Dateisystem nur lesbar, keine Capabilities, `no-new-privileges`.
 - Der CA-Schlüssel liegt in einem eigenen Volume, auf das der laufende Dienst keinen Zugriff hat.
 - Weitergeleitete IP-Header zählen nur von Proxys, die unter `/admin` eingetragen sind. Ohne Client-Adresse wird ein Proxy abgewiesen. Hängende Verbindungen werden nach 15 s getrennt.
+- Neue Passwörter brauchen 12 Zeichen. Abgelehnt werden die 10000 häufigsten dieser Länge, häufige Wörter mit Ziffern oder Zeichen darum,
+  Tastaturfolgen, Wiederholungen sowie Benutzername und Domain. Die [Liste](../app/weakpw.txt) liegt bei, es wird kein Dienst im Internet
+  gefragt. Das ist kein Abgleich mit allen bekannten Datenlecks. Bestehende Passwörter bleiben gültig.
 - OIDC mit PKCE, state, nonce, Browser-Bindung und Bestätigung des Geräts. Kein `none`/HS256.
 - Tokens nur als SHA-256 gespeichert, Passwörter mit scrypt, Adressbuch mit `secrets/data_key` verschlüsselt.
 - Geräte-IDs sind an die uuid des ersten Kontakts gebunden und brauchen eine Freigabe, durch einen Admin oder unter `/konto` durch den Besitzer.

@@ -209,6 +209,7 @@ async def device(ws, first: bytes, hbbs: Hbbs, policy) -> None:
         if not policy.owns(name, uid, pk):
             await ws.send_bytes(pk_result(UUID_MISMATCH))
             raise Bad("ID gehört zu einem anderen Gerät")
+        policy.accepted()
         registration = message
         transport.sendto(message, addr)
 
@@ -291,7 +292,6 @@ async def race(*coros) -> None:
 async def forward(ws, target: str, kind: str, ip: str, limit: int, first: bytes | None,
                   policy) -> None:
     """Reicht eine WebSocket-Verbindung unverändert weiter."""
-    start = None
     if first is None:
         # Relay: erst die erste Nachricht des Clients abwarten und prüfen, bevor eine
         # Upstream-Verbindung und ein Verbindungs-Slot belegt werden. Von aussen mit knapper
@@ -308,11 +308,15 @@ async def forward(ws, target: str, kind: str, ip: str, limit: int, first: bytes 
         if len(start) > limit:
             raise Bad("zu gross")
         policy.relay(start)  # wirft Refused, wenn die Relay-Sitzung nicht vorher vermittelt wurde
+        policy.accepted()
+    else:
+        start = policy.outgoing(first)
+        policy.accepted()
     async with websockets.connect(
             f"ws://{target}/ws/{kind}", max_size=limit, max_queue=8, compression=None,
             ping_interval=None, open_timeout=10, close_timeout=2, proxy=None,
             additional_headers={"X-Real-IP": ip}) as up:
-        await up.send(policy.outgoing(first) if first is not None else start)
+        await up.send(start)
 
         async def outward() -> None:
             async for msg in up:
