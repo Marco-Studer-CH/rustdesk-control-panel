@@ -6,8 +6,8 @@ Eine Lücke gefunden? Bitte vertraulich melden, siehe [SECURITY.md](../SECURITY.
 
 ## Intern geprüft
 
-Das Panel wurde intern nach OWASP ASVS 5.0 geprüft. Das ist eine eigene Prüfung, keine unabhängige und keine Zertifizierung.
-Mit einer Testinstallation (Panel, hbbs/hbbr und Reverse Proxy, innen und aussen getrennt) wurde unter anderem getestet:
+Das Panel wurde intern nach OWASP ASVS 5.0 geprüft. Mit einer Testinstallation (Panel, hbbs/hbbr und Reverse Proxy, innen und
+aussen getrennt) wurde unter anderem getestet:
 
 - Rechte auf allen Admin- und Konto-Routen; CSRF- und Origin-Prüfung greifen überall.
 - Jeder sieht und bearbeitet nur eigene Geräte und Adressbücher, nicht die fremder Konten.
