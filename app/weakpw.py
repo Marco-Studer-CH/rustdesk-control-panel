@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Weist leicht zu erratende Passwörter ab (ASVS 5.0 V6.2.4 und V6.2.11).
 
-Offline, ohne externen Dienst. weakpw.txt enthält häufige Passwörter aus Datenlecks als gekürzte
-Hashes. Dazu kommen Wörter aus dem Umfeld und einfache Muster. Die Mindestlänge prüft der Aufrufer.
+Offline, ohne externen Dienst. weakpw.txt enthält häufige Passwörter aus Datenlecks
+(Base64). Dazu kommen Wörter aus dem Umfeld und einfache Muster. Die Mindestlänge prüft der Aufrufer.
 install.sh prüft das erste Admin-Passwort mit denselben Regeln (weak_password), beides gleich halten.
 """
-import hashlib
+import base64
 import re
 from pathlib import Path
 
@@ -16,7 +16,7 @@ WORDS = ("rustdesk", "controlpanel", "remotedesktop", "qwert", "asdfgh", "zxcvb"
 
 
 def common(word: str) -> bool:
-    return hashlib.sha256(word.encode("utf-8", "replace")).hexdigest()[:12] in COMMON
+    return base64.b64encode(word.encode("utf-8", "replace")).decode() in COMMON
 
 
 def weak_password(pw: str, *context: str) -> bool:

@@ -1551,7 +1551,8 @@ def test_relay_external_idle_closes_without_upstream(monkeypatch):
 def test_weak_password_list():
     """ASVS V6.2.4: mindestens 3000 häufige Passwörter, die zur Passwortregel passen."""
     from app import weakpw
-    assert len(weakpw.COMMON) > 12000 and all(re.fullmatch("[0-9a-f]{12}", x) for x in weakpw.COMMON)
+    words = [base64.b64decode(x).decode() for x in weakpw.COMMON]
+    assert sum(len(x) >= 12 for x in words) == 10000 and all(weakpw.weak_password(x) for x in words[:500])
 
 
 def test_cli_refuses_weak_password(env, monkeypatch, capsys):

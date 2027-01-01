@@ -83,8 +83,8 @@ weak_password() { # leicht zu erraten? Dieselben Regeln wie in app/weakpw.py. Da
     [[ $low =~ ^[0-9]+$ || ${twice:1:${#twice}-2} == *"$low"* ]] && return
     core=$(sed -E '1s/^[^a-z]+//; $s/[^a-z]+$//' <<< "$low")
     for word in "$low" "$core"; do
-        word=$(printf '%s' "$word" | sha256sum | cut -c1-12)
-        [ -n "$WEAK_LIST" ] && grep -qxF "$word" <<< "$WEAK_LIST" && return
+        word=$(printf '%s' "$word" | base64 -w 0)
+        [ -n "$word" ] && [ -n "$WEAK_LIST" ] && grep -qxF "$word" <<< "$WEAK_LIST" && return
     done
     for word in rustdesk controlpanel remotedesktop qwert asdfgh zxcvb $(tr -cs 'a-z0-9' ' ' <<< "${*,,}"); do
         [ ${#word} -ge 4 ] && [[ $low == *"$word"* ]] && return
