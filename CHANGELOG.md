@@ -1,5 +1,17 @@
 # Änderungen
 
+## 1.0.6 (01.01.2027)
+
+- Passwortprüfung: Statt weniger Beispiele werden jetzt die 10000 häufigsten Passwörter ab 12 Zeichen abgelehnt, dazu häufige Wörter mit
+  angehängten Ziffern. Bestehende Passwörter bleiben gültig.
+- Die Prüfung gilt neu auch für das erste Admin-Konto in `install.sh`, das gleich bei der Eingabe neu fragt, und für das Notfallkonto.
+- Die Zahl der wartenden Verbindungen von aussen ist begrenzt, damit die Verwaltung im internen Netz immer Platz hat.
+- Ein abgelaufenes Zertifikat sperrt den Browser nicht mehr aus: HSTS gilt höchstens 7 Tage und endet vor dem Zertifikat. Der Jahreswert aus
+  1.0.4 und 1.0.5 wird beim nächsten Besuch ersetzt.
+- Warnungen zu ablaufenden Zertifikaten stehen neu auch auf der Übersicht, nicht nur in der E-Mail, und gelten auch für das Zertifikat der
+  internen CA. Die Prüfung des Reverse Proxys meldet, wenn er selbst HSTS setzt.
+- Neue Anleitung: [Zertifikat abgelaufen](docs/betrieb.md#zertifikat-abgelaufen).
+
 ## 1.0.5 (01.01.2027)
 
 - README und Sicherheitsdoku nennen neu kurz, was intern nach OWASP ASVS 5.0 geprüft wurde.

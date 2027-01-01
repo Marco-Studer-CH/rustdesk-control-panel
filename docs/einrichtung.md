@@ -40,7 +40,7 @@ Hat authentik ein Zertifikat einer eigenen CA: Datei in `custom-cert/` legen und
 **Einfacher mit einem öffentlichen Zertifikat** (z. B. Let's Encrypt aus Zoraxy oder Nginx Proxy Manager): unter
 `/admin` > Zugriff > Zertifikat hochladen, als ZIP oder PEM-Dateien. Es gilt sofort und ohne Neustart, liegt verschlüsselt in
 der Datenbank, und die Clients brauchen keine CA. Nach jeder Erneuerung neu hochladen. Läuft es ab, gilt wieder
-die interne CA.
+die interne CA ([was dann zu tun ist](betrieb.md#zertifikat-abgelaufen)).
 
 Sonst mit der internen CA: Fingerabdruck prüfen (`openssl x509 -in control-panel-ca.crt -noout -fingerprint -sha256`) und die CA auf jedem
 Client als vertrauenswürdige Stammzertifizierungsstelle installieren. Sie kann nur für `API_HOST` gelten.
@@ -73,7 +73,7 @@ der bisherigen IP). Nach einer Neuinstallation eines Geräts hilft `/admin` > Ge
 
 ### Hinter einem Reverse Proxy
 
-Der Proxy spricht das Control Panel per **https** an, WebSocket muss eingeschaltet sein, der Host-Header bleibt `API_HOST`.
+Der Proxy spricht das Control Panel per **https** an, WebSocket muss eingeschaltet sein, der Host-Header bleibt `API_HOST`. HSTS dort ausgeschaltet lassen.
 Ziel ist `https://<Container-IP>:8443` (Proxy auf demselben Docker-Host) oder `https://<BIND_IP>:<HTTPS_PORT>`.
 Stabiler als die Container-IP, die sich ändern kann, ist `https://control-panel:8443` mit `proxy-net.yml` (siehe `.env`).
 Belegt der Proxy auf diesem Server 443, dann `HTTPS_PORT=21443` setzen. Die IP des Proxys unter `/admin` > Zugriff >

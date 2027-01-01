@@ -1,11 +1,12 @@
 {% extends "layout.html" %}{% import "macros.html" as x %}{% block title %}Geräte{% endblock %}
 {% block head %}{% if leaving %}{{ x.reload(3) }}{% endif %}{% endblock %}
 {% block content %}<h1 class="hidden">Übersicht</h1>
+{% for text in certs %}<p class="error"><strong>{{ text | tr }}</strong> <a href="/admin/zugriff#zertifikat">Zertifikat ansehen</a></p>{% endfor %}
 <ul class="state">
 <li><a href="#geraete"><span class="lamp {{ "warn" if waiting else "good" if online else "off" }}"></span><span>Geräte online</span><b>{{ online }} / {{ total }}</b>{% if waiting %}<small>{{ waiting }} <span>ohne Freigabe</span></small>{% endif %}</a></li>
 <li><a href="#sitzungen"><span class="lamp {{ "good" if sessions else "off" }}"></span><span>Laufende Sitzungen</span><b>{{ sessions | length }}</b></a></li>
 <li><a href="/admin/zugriff#internet"><span class="lamp {{ "off" if not internet and not account_outside else "warn" if weak else "good" }}"></span><span>App-Verbindung von aussen</span><b>{{ "Eingeschaltet" if internet else "Ausgeschaltet" }}</b>{% if admin_outside %}<small>Konto-Seite und Admin-Seite offen</small>{% elif account_outside %}<small>Konto-Seite offen</small>{% endif %}{% if (internet or account_outside) and weak %}<small><span>Konten ohne 2FA:</span> {{ weak | length }}</small>{% endif %}</a></li>
-<li><a href="/admin/zugriff#zertifikat"><span class="lamp {{ "bad" if tls.error else "warn" if tls and tls.days < 21 else "good" }}"></span><span>Zertifikat</span><b>{% if tls.error %}Nicht nutzbar{% elif tls %}{{ tls.days }} <span>Tage</span>{% else %}Interne CA{% endif %}</b></a></li>
+<li><a href="/admin/zugriff#zertifikat"><span class="lamp {{ "bad" if tls.error else "warn" if certs else "good" }}"></span><span>Zertifikat</span><b>{% if tls.error %}Nicht nutzbar{% elif tls %}{{ tls.days }} <span>Tage</span>{% else %}Interne CA{% endif %}</b></a></li>
 </ul>
 <section id="geraete" class="card"><h2>Geräte</h2><p>Neue Geräte erscheinen erst nach der Freigabe in der Geräteliste der Clients. Vergleiche vorher die ID mit der Anzeige auf dem Gerät. Benutzer können ihre eigenen Geräte unter Mein Konto selbst freigeben.</p>
 <form class="filter" method="get" action="/admin"><label>Suche<input type="search" name="q" value="{{ f.q }}" maxlength="64"></label>

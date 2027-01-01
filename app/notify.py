@@ -3,11 +3,15 @@
 import asyncio
 import contextlib
 import logging
+import os
 import socket
 import ssl
 import time
 from datetime import datetime
+from pathlib import Path
+from urllib.parse import urlsplit
 
+import certifi
 from cryptography import x509
 
 from . import hostjobs, mail
@@ -32,6 +36,9 @@ LABELS = {"update": "Update", "backup": "Backup", "restore": "Wiederherstellung"
           "rustdesk": "Update des RustDesk-Servers", "system": "Linux-Update"}
 WAIT = (60, 300, 1800, 7200, 21600)  # Abstände zwischen den Versuchen
 down: dict[str, int] = {}
+# (Proxy, Domain) > (Ablaufdatum, öffentlich vertrauenswürdig)
+proxy_certs: dict[tuple[str, str], tuple[int, bool]] = {}
+recheck = True
 
 
 def settings() -> dict | None:
@@ -124,29 +131,77 @@ async def check_servers() -> None:
                                 "sich nicht verbinden.", name)
 
 
-def _expiry(ip: str, port: int) -> int:
-    """Ablaufdatum des Zertifikats, das ein Proxy ausliefert. Gültigkeit prüft die Proxy-Prüfung."""
-    ctx = ssl.create_default_context()
-    ctx.minimum_version = ssl.TLSVersion.TLSv1_2
-    ctx.check_hostname = False
-    ctx.verify_mode = ssl.CERT_NONE  # es geht nur ums Datum, es werden keine Daten übertragen
-    with socket.create_connection((ip, port), 5) as raw:
-        with ctx.wrap_socket(raw, server_hostname=m.cfg.host) as con:
-            cert = x509.load_der_x509_certificate(con.getpeercert(True))
-    return int(cert.not_valid_after_utc.timestamp())
+def _look(ip: str, port: int, host: str) -> tuple[int, bool]:
+    """Ablaufdatum des Zertifikats, das ein Proxy für host zeigt, und ob Browser ihm vertrauen."""
+    good = True
+    for ctx in (ssl.create_default_context(cafile=certifi.where()), ssl.create_default_context()):
+        ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+        if not good:  # zweiter Versuch nur fürs Datum, es werden keine Daten übertragen
+            ctx.check_hostname = False
+            ctx.verify_mode = ssl.CERT_NONE
+        try:
+            with (socket.create_connection((ip, port), 5) as raw,
+                  ctx.wrap_socket(raw, server_hostname=host) as con):
+                cert = x509.load_der_x509_certificate(con.getpeercert(True))
+            break
+        except ssl.SSLCertVerificationError:
+            good = False
+    return int(cert.not_valid_after_utc.timestamp()), good
+
+
+def _base() -> int:
+    """Ablaufdatum des Zertifikats, das ohne hochgeladenes gilt: interne CA oder custom-cert/."""
+    with contextlib.suppress(OSError, ValueError):
+        raw = (Path(os.environ.get("TLS_DIR", "/tls")) / "server.crt").read_bytes()
+        return int(x509.load_pem_x509_certificate(raw).not_valid_after_utc.timestamp())
+    return 0
+
+
+def cert_warnings() -> list[tuple[str, str]]:
+    """(Schlüssel, Text) zu jedem Zertifikat, das bald abläuft oder abgelaufen ist."""
+    out = []
+    if m.tls.info.get("error"):
+        out.append(("eigenes abgelaufen", "Das hochgeladene Zertifikat ist nicht mehr nutzbar, meist weil es abgelaufen "
+                               "ist. Aktiv ist das der internen CA. Lade ein gültiges hoch."))
+    elif m.tls.info and m.tls.info["days"] < 21:
+        out.append(("eigenes", f"Das hochgeladene Zertifikat läuft in {m.tls.info['days']} Tagen ab."))
+    base = _base()
+    if not m.tls.leaf and base and (base - now()) // 86400 < 21:
+        out.append(("intern", "Das Zertifikat dieses Servers läuft bald ab oder ist abgelaufen. Erneuere es auf "
+                              "dem Server mit «docker compose up -d --force-recreate» im Ordner des Control "
+                              "Panels. Liegt ein eigenes in custom-cert/, ersetze es vorher."))
+    for (ip, host), (until, _) in proxy_certs.items():
+        days = (until - now()) // 86400
+        if days < 0:
+            out.append((f"{ip} {host} abgelaufen", f"Das Zertifikat auf dem Reverse Proxy {ip} für {host} ist abgelaufen. "
+                                                   "Erneuere es im Proxy."))
+        elif days < 14:
+            out.append((f"{ip} {host}", f"Das Zertifikat auf dem Reverse Proxy {ip} für {host} läuft in {days} "
+                                        "Tagen ab. Normalerweise erneuert es der Proxy selbst, prüfe ihn."))
+    return out
 
 
 async def check_certs() -> None:
-    week = 7 * 86400
-    if m.tls.info and not m.tls.info.get("error") and m.tls.info["days"] < 21:
-        event("cert", f"Das hochgeladene Zertifikat läuft in {m.tls.info['days']} Tagen ab.",
-              "eigenes", week)
+    global recheck, proxy_certs
+    recheck = False
+    found = {}
+    port = urlsplit(m.cfg.public_url).port or 443
     for ip in m.single_proxies()[:3]:
-        with contextlib.suppress(OSError, ValueError):
-            days = (await asyncio.to_thread(_expiry, ip, 443) - now()) // 86400
-            if days < 14:
-                event("cert", f"Das Zertifikat auf dem Reverse Proxy {ip} läuft in {days} Tagen "
-                              "ab. Normalerweise erneuert es der Proxy selbst, prüfe ihn.", ip, week)
+        for host in m.cfg.hosts:
+            try:
+                found[ip, host] = await asyncio.to_thread(_look, ip, port, host)
+            except (OSError, ValueError):  # gerade nicht erreichbar: das letzte Datum gilt weiter
+                if (ip, host) in proxy_certs:
+                    found[ip, host] = proxy_certs[ip, host]
+    proxy_certs = found
+    for key, text in cert_warnings():
+        event("cert", text, key, 7 * 86400)
+
+
+async def recheck_certs() -> None:
+    """Beim Start und nach Änderungen an Proxy oder Domain nicht stundenlang warten."""
+    if recheck:
+        await check_certs()
 
 
 def plan() -> dict:
@@ -205,8 +260,8 @@ async def loop() -> None:
         await asyncio.sleep(30)
         tick += 1
         for due, job in ((1, send_due), (2, check_servers), (1, watch_jobs), (2, run_plan),
-                         (720, check_certs)):
-            if tick % due == 0 or due == 720 and tick == 4:
+                         (1, recheck_certs), (720, check_certs)):
+            if tick % due == 0:
                 try:
                     result = job()
                     if result is not None:

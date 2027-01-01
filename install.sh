@@ -68,6 +68,29 @@ yes_no() { # Frage, Vorschlag (j oder n)
         case ${input:-$2} in [jJyY]*) return 0 ;; [nN]*) return 1 ;; esac
     done
 }
+weak_list() { # setzt WEAK_LIST: die Liste aus dem Control Panel. Ohne Netz bleibt sie leer, dann prüft erst das Control Panel
+    WEAK_LIST=
+    if [ -f "$PANEL/app/weakpw.txt" ]; then
+        WEAK_LIST=$(grep -v '^#' "$PANEL/app/weakpw.txt")
+    elif command -v curl >/dev/null; then
+        WEAK_LIST=$(curl -fsSL --proto '=https' --max-time 10 "https://raw.githubusercontent.com/$REPO/main/app/weakpw.txt" 2>/dev/null | grep -v '^#') || WEAK_LIST=
+    fi
+}
+weak_password() { # leicht zu erraten? Dieselben Regeln wie in app/weakpw.py. Danach Namen, die nicht vorkommen dürfen
+    local low=${1,,} twice core word
+    shift
+    twice=$low$low
+    [[ $low =~ ^[0-9]+$ || ${twice:1:${#twice}-2} == *"$low"* ]] && return
+    core=$(sed -E '1s/^[^a-z]+//; $s/[^a-z]+$//' <<< "$low")
+    for word in "$low" "$core"; do
+        word=$(printf '%s' "$word" | base64 -w 0)
+        [ -n "$word" ] && [ -n "$WEAK_LIST" ] && grep -qxF "$word" <<< "$WEAK_LIST" && return
+    done
+    for word in rustdesk controlpanel remotedesktop qwert asdfgh zxcvb $(tr -cs 'a-z0-9' ' ' <<< "${*,,}"); do
+        [ ${#word} -ge 4 ] && [[ $low == *"$word"* ]] && return
+    done
+    return 1
+}
 ask_password() { # Variable, Frage, "leer" = leere Eingabe erlaubt
     local one two
     while :; do
@@ -78,6 +101,7 @@ ask_password() { # Variable, Frage, "leer" = leere Eingabe erlaubt
         echo
         if [ -z "$one" ] && [ "${3:-}" = leer ]; then printf -v "$1" ''; return; fi
         [ ${#one} -ge 12 ] || { say "  Mindestens 12 Zeichen"; continue; }
+        if weak_password "$one" "$DOMAIN" "${ADMIN:-}"; then say "  Zu leicht zu erraten. Wähle ein anderes, zum Beispiel vier zufällige Wörter"; continue; fi
         printf 'Wiederholen: '
         [ -t 0 ] && stty -echo
         readline two
@@ -243,6 +267,7 @@ questions() { # $1 = restore: nur, was vom Server abhängt
     fi
     if [ "${1:-}" != restore ]; then
         echo
+        weak_list
         ask ADMIN "Name des Administrators im Control Panel" admin ok_name
         ask_password ADMIN_PW "Passwort für $ADMIN (mindestens 12 Zeichen, bleibt unsichtbar)"
         echo
@@ -567,8 +592,15 @@ start_panel() {
     say "Das Control Panel läuft"
 }
 panel_setup() { # Admin-Name, Passwort: Proxy und Schlüssel gleich eintragen
-    printf '%s\n%s\n%s\n%s\n' "$1" "$2" "${PROXY_IP:--}" "$(cat "$SERVER/data/id_ed25519.pub")" |
-        panel_compose exec -T api python -m app.cli setup
+    local pw=$2 code
+    while :; do
+        code=0
+        printf '%s\n%s\n%s\n%s\n' "$1" "$pw" "${PROXY_IP:--}" "$(cat "$SERVER/data/id_ed25519.pub")" |
+            panel_compose exec -T api python -m app.cli setup || code=$?
+        [ $code != 0 ] || break
+        [ $code = 3 ] || die "Die Einrichtung des Control Panels hat nicht geklappt"
+        ask_password pw "Anderes Passwort für $1 (mindestens 12 Zeichen)"   # nur, wenn die Liste vorhin nicht erreichbar war
+    done
     panel_compose restart api
     healthy || die "Das Control Panel startet nicht mehr"
 }

@@ -32,6 +32,22 @@ RustDesk-Server ohne `install.sh` auch `hbbs -r` in dessen Compose-Datei anpasse
 
     docker compose exec api python -m app.cli domain-reset && docker compose restart api
 
+## Zertifikat abgelaufen
+
+Die Verwaltung warnt 14 Tage vorher beim Zertifikat des Reverse Proxys und 21 Tage vorher beim eigenen, auf der Übersicht, unter Zugriff und
+per E-Mail, wenn der Versand eingerichtet ist. Beim Proxy geht das nur, wenn er mit einzelner IP-Adresse eingetragen ist, nicht als Netz.
+
+- **Hochgeladenes Zertifikat:** Das Control Panel nimmt automatisch wieder das der internen CA. Der Browser warnt dann, lässt aber eine
+  Ausnahme zu. Danach unter Zugriff ein neues Zertifikat hochladen.
+- **Zertifikat auf dem Reverse Proxy:** dort erneuern. Bis dahin kommst du mit einer Ausnahme im Browser hinein.
+- **Proxy ganz ausgefallen:** Auf deinem Computer in der hosts-Datei den Namen auf den Server zeigen lassen, zum Beispiel
+  `192.168.1.10 rustdesk.example.ch`, und `https://rustdesk.example.ch:21443/admin` öffnen. Den Eintrag danach wieder entfernen.
+- **Der Browser bietet keine Ausnahme an:** Er hat noch eine HSTS-Frist gespeichert, zum Beispiel aus Version 1.0.4 oder 1.0.5 oder vom
+  Proxy. Nimm einen Browser, in dem du die Seite noch nie geöffnet hast. Jeder Besuch mit gültigem Zertifikat ersetzt die alte Frist.
+
+Schalte HSTS im Reverse Proxy für diese Domain **nicht** ein (Nginx Proxy Manager setzt dort zwei Jahre). Die Prüfung unter Zugriff >
+Reverse Proxy meldet das. RustDesk-Clients brauchen in der Regel ein gültiges Zertifikat, für sie zählt also das Erneuern.
+
 ## Gruppen und Rechte
 
 Benutzer sehen eigene Geräte und die ihrer Gruppen. Gemeinsame Adressbücher gibst du für Gruppen oder einzelne Benutzer

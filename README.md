@@ -97,7 +97,7 @@ Enter übernimmt den Vorschlag in eckigen Klammern.
 | Steht ein Reverse Proxy davor? | `j`, dann seine IP `192.168.1.5` |
 | Port des Control Panels auf diesem Server | `21443` mit Proxy, `443` ohne |
 | Erlaubte Netze | Enter für alle internen Netze, enger: `192.168.1.0/24` |
-| Administrator und Passwort | mindestens 12 Zeichen |
+| Administrator und Passwort | mindestens 12 Zeichen, nicht leicht zu erraten |
 | Passwort für die Backups | Enter erzeugt eines. **Ohne es ist kein Backup lesbar, notiere es an einem anderen Ort** |
 | Zeitzone und Sprache | `Europe/Zurich`, `de` |
 

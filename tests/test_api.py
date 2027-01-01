@@ -1466,19 +1466,111 @@ def test_first_setup(env, monkeypatch):
 
 # ---------- ASVS-Härtung 1.0.4 (F1-F4) ----------
 
-def test_hsts_header(env):
-    """F3 (ASVS V3.4.1): Strict-Transport-Security, aber ohne includeSubDomains/preload."""
+def real_cert(ca, host, days):
+    """((Zertifikat, Schlüssel), PEM, PEM) mit allen Feldern für die echte Vertrauensprüfung, ausgestellt von ca oder als CA selbst ausgestellt."""
+    import datetime as dt
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization as ser
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from app.cert import name, usage
+    t, key = dt.datetime.now(dt.timezone.utc), ec.generate_private_key(ec.SECP256R1())
+    up, signer = ca or (None, key)
+    b = (x509.CertificateBuilder().subject_name(name(host)).issuer_name(up.subject if up else name(host)).public_key(key.public_key())
+         .serial_number(x509.random_serial_number()).not_valid_before(t - dt.timedelta(days=90)).not_valid_after(t + dt.timedelta(days=days))
+         .add_extension(x509.BasicConstraints(not ca, None), True).add_extension(usage(not ca), True)
+         .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), False)
+         .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(signer.public_key()), False))
+    if ca:
+        b = (b.add_extension(x509.SubjectAlternativeName([x509.DNSName(host)]), False)
+             .add_extension(x509.ExtendedKeyUsage([x509.ExtendedKeyUsageOID.SERVER_AUTH]), False))
+    cert = b.sign(signer, hashes.SHA256())
+    return (cert, key), cert.public_bytes(ser.Encoding.PEM), key.private_bytes(ser.Encoding.PEM, ser.PrivateFormat.PKCS8, ser.NoEncryption())
+
+
+def age(c, **headers):
+    value = c.get("/konto", headers=headers).headers["strict-transport-security"]
+    assert value.startswith("max-age=") and "," not in value and ";" not in value  # ohne includeSubDomains und preload
+    return int(value[8:])
+
+
+def test_hsts_ends_with_own_certificate(env, tmp_path, monkeypatch):
+    """Ein abgelaufenes Zertifikat darf den Browser nicht aussperren: Die Frist endet vorher."""
     c, *_ = env
-    hsts = c.get("/konto").headers.get("strict-transport-security", "")
-    assert hsts.startswith("max-age=") and int(hsts.split("=")[1]) >= 31536000
-    assert "includesubdomains" not in hsts.lower() and "preload" not in hsts.lower()
+    assert age(c) == 0  # interne CA, löscht auch die Jahresfrist aus 1.0.4 und 1.0.5
+    ca, pem, _ = real_cert(None, "Test CA", 400)
+    (tmp_path / "ca.pem").write_bytes(pem)
+    def use(days):
+        _, crt, key = real_cert(ca, "rd.lan", days)
+        m.tls.db.run("INSERT OR REPLACE INTO meta VALUES('tls',?)", m.box.seal({"chain": crt.decode(), "key": key.decode()}))
+        m.tls.load()
+    use(60); assert not m.tls.info["trusted"] and age(c) == 0  # eigene CA
+    monkeypatch.setattr("app.tls.certifi.where", lambda: str(tmp_path / "ca.pem"))
+    use(60); assert age(c) == 7 * 86400 and not m.notify.cert_warnings()
+    use(3); assert 2 * 86400 - 5 <= age(c) <= 2 * 86400 and "läuft in 2 Tagen ab" in m.notify.cert_warnings()[0][1]
+    use(0.5); assert age(c) == 0
+    use(-1); assert age(c) == 0 and m.tls.ctx is None and "interne" in m.notify.cert_warnings()[0][1]
+
+
+def test_proxy_certificate_is_watched(env, tmp_path, monkeypatch):
+    """Ein echter TLS-Server als Proxy: Datum, Vertrauen, HSTS-Frist und Warnung ohne E-Mail."""
+    import ssl, threading, socket as so
+    from app import notify
+    c, *_ = env
+    admin_login(c)
+    ca, pem, _ = real_cert(None, "Test CA", 400)
+    (tmp_path / "ca.pem").write_bytes(pem)
+    monkeypatch.setattr("certifi.where", lambda: str(tmp_path / "ca.pem"))
+    def look(days, issuer=ca):
+        _, crt, key = real_cert(issuer, "rd.lan", days)
+        (tmp_path / "s.pem").write_bytes(crt + key)
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); ctx.load_cert_chain(tmp_path / "s.pem")
+        srv = so.create_server(("127.0.0.1", 0))
+        def serve():
+            for _ in range(2):
+                try: ctx.wrap_socket(srv.accept()[0], server_side=True).close()
+                except OSError: pass
+        threading.Thread(target=serve, daemon=True).start()
+        try: return notify._look("127.0.0.1", srv.getsockname()[1], "rd.lan")
+        finally: srv.close()
+    real, other = look(60), real_cert(None, "Andere CA", 400)[0]
+    assert real[1] and abs(real[0] - now() - 60 * 86400) < 10
+    assert look(60, other)[1] is False
+    gone = look(-2); assert gone[1] is False and gone[0] < now()
+    seen = [real]
+    def answer(ip, port, host):
+        assert (ip, port, host) == ("10.0.0.5", 443, "rd.lan")
+        if seen[0] is None: raise TimeoutError
+        return seen[0]
+    monkeypatch.setattr(notify, "_look", answer)
+    m.proxies = m.parse_proxies("10.0.0.5"); m.cfg.proxied = True
+    monkeypatch.setattr(m.cfg, "fixed_port", "")
+    via = {"x-forwarded-for": "10.0.0.9"}
+    assert age(c, **via) == 0  # noch nicht geprüft
+    asyncio.run(notify.recheck_certs()); assert age(c, **via) == 7 * 86400
+    assert age(c, **{"x-forwarded-for": "10.0.0.9, 10.0.0.5"}) == 0  # noch ein Proxy davor: dessen Zertifikat ist unbekannt
+    seen[0] = None; asyncio.run(notify.check_certs()); assert age(c, **via) == 7 * 86400  # kurz nicht erreichbar
+    seen[0] = (now() + 5 * 86400 + 60, True); asyncio.run(notify.check_certs())
+    assert 4 * 86400 <= age(c, **via) <= 4 * 86400 + 60
+    for page in ("/admin", "/admin/zugriff"):
+        assert "für rd.lan läuft in 5 Tagen ab" in c.get(page, headers=via).text and not notify.settings()
+    seen[0] = gone; asyncio.run(notify.check_certs())
+    assert age(c, **via) == 0 and "ist abgelaufen" in c.get("/admin", headers=via).text
+
+
+def test_server_certificate_warning(env, tmp_path, monkeypatch):
+    """Auch das Zertifikat der internen CA oder aus custom-cert/ wird überwacht."""
+    c, *_ = env
+    monkeypatch.setenv("TLS_DIR", str(tmp_path))
+    ca = real_cert(None, "CA", 400)[0]
+    (tmp_path / "server.crt").write_bytes(real_cert(ca, "rd.lan", 100)[1]); assert not m.notify.cert_warnings()
+    (tmp_path / "server.crt").write_bytes(real_cert(ca, "rd.lan", 10)[1]); assert "force-recreate" in m.notify.cert_warnings()[0][1]
 
 
 def test_weak_password_rejected(env):
     """F2 (ASVS V6.2.4/V6.2.11): häufige, wiederholte und projektbezogene Passwörter abweisen."""
     from app.weakpw import weak_password
     for bad in ("passwordpassword", "123456789012", "abcabcabcabc", "rustdesk-panel12",
-                "qwertyuiop1234"):
+                "qwertyuiop1234", "password12345", "Welcome12345", "iloveyou1234", "!!Princess2026", "1234567890123"):
         assert weak_password(bad, "root", "rd.lan"), bad
     for good in ("korrekt-pferd-batterie", "neues-passwort-1", "lang-genug-123", "T7x!muede-wald"):
         assert not weak_password(good, "root", "rd.lan"), good
@@ -1546,3 +1638,52 @@ def test_relay_external_idle_closes_without_upstream(monkeypatch):
     ws = WS()
     asyncio.run(g.forward(ws, "host:1", "relay", "203.0.113.9", 1000, None, Pol()))
     assert ws.accepted and not opened  # angenommen, aber keine Upstream-Verbindung, sauber beendet
+
+
+def test_weak_password_list():
+    """ASVS V6.2.4: mindestens 3000 häufige Passwörter, die zur Passwortregel passen."""
+    from app import weakpw
+    words = [base64.b64decode(x).decode() for x in weakpw.COMMON]
+    assert sum(len(x) >= 12 for x in words) == 10000 and all(weakpw.weak_password(x) for x in words[:500])
+
+
+def test_cli_refuses_weak_password(env, monkeypatch, capsys):
+    """Das erste Admin-Passwort und das Notfallkonto gehen durch dieselbe Prüfung."""
+    from app import cli
+    monkeypatch.setenv("DB_PATH", m.cfg.db_path)
+    before = m.db.one("SELECT COUNT(*) c FROM users")["c"]
+    with pytest.raises(SystemExit) as stop:
+        cli.setup(["chefin", "welcome12345", "", ""])
+    assert stop.value.code == cli.WEAK and "zu erraten" in capsys.readouterr().err
+    monkeypatch.setattr(cli.getpass, "getpass", lambda _: "chefin-2026-ok")
+    monkeypatch.setattr(cli.sys, "argv", ["cli", "admin", "chefin"])
+    with pytest.raises(SystemExit) as stop:
+        cli.main()
+    assert stop.value.code == cli.WEAK and m.db.one("SELECT COUNT(*) c FROM users")["c"] == before
+
+
+def test_waiting_connections_are_capped(env, monkeypatch):
+    """Wartende Verbindungen von aussen belegen nur einen Teil der Plätze, interne betrifft das nicht."""
+    m.cfg.ws = {"id": "", "relay": "127.0.0.1:1"}
+    monkeypatch.setattr(m, "WS_WAITING", 1)
+    monkeypatch.setattr(m, "internet", True)
+    monkeypatch.setattr(m.gateway, "FIRST_RELAY", 0.3)
+    class WS:
+        path_params, headers = {"kind": "relay"}, {}
+        def __init__(self): self.accepts, self.codes = 0, []
+        async def accept(self): self.accepts += 1
+        async def receive(self): await asyncio.sleep(60)
+        async def close(self, code): self.codes.append(code)
+    monkeypatch.setattr(m, "client_ip", lambda ws: "203.0.113.9")
+    async def run():
+        monkeypatch.setattr(m, "outside", lambda ws: True)
+        one, two, inner = WS(), WS(), WS()
+        first = asyncio.create_task(m.ws_proxy(one)); await asyncio.sleep(0.05)
+        await m.ws_proxy(two)
+        assert one.accepts == 1 and two.accepts == 0 and two.codes == [1013]
+        monkeypatch.setattr(m, "outside", lambda ws: False)
+        third = asyncio.create_task(m.ws_proxy(inner)); await asyncio.sleep(0.05)
+        assert inner.accepts == 1
+        await first; third.cancel(); await asyncio.gather(third, return_exceptions=True)
+        assert not m.ws_waiting and not m.ws_open
+    asyncio.run(run())

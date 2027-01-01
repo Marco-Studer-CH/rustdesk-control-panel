@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Prüft den Weg Client > Reverse Proxy > Control Panel > hbbs von aussen, wie ein echter Client."""
 import asyncio
+import re
 import secrets
 import socket
 import ssl
@@ -30,7 +31,7 @@ async def _tls(host: str, ip: str, port: int, verify: bool):
         writer.close()
 
 
-async def check(host: str, ip: str, port: int, trusted) -> list[tuple[bool, str]]:
+async def check(host: str, ip: str, port: int, trusted, longest: int) -> list[tuple[bool, str]]:
     out: list[tuple[bool, str]] = []
     verify = True
     try:
@@ -64,6 +65,10 @@ async def check(host: str, ip: str, port: int, trusted) -> list[tuple[bool, str]
     if resp.status_code != 200:
         return [*out, (False, f"Der Proxy verändert die Antwort (HTTP {resp.status_code})")]
     out.append((True, "Der Proxy erreicht das Control Panel"))
+    ages = re.findall(r"max-age\s*=\s*\"?(\d{1,12})", resp.headers.get("strict-transport-security", ""), re.I)
+    if any(int(age) > longest for age in ages):
+        out.append((False, "Der Proxy setzt selbst HSTS. Schalte das dort aus, sonst sperrt ein abgelaufenes "
+                           "Zertifikat die Browser lange aus"))
     peer, client = seen
     if not trusted(peer):
         out.append((False, f"Das Control Panel sieht den Proxy als {peer}. Trage diese Adresse ein"))

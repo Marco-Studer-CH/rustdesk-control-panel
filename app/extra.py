@@ -176,7 +176,8 @@ def tab_client(request):
 def tab_zugriff(request):
     return {"proxies": [str(n).removesuffix("/32").removesuffix("/128") for n in m.proxies],
             "peer": request.scope["peer"], "seen": m.client_ip(request), "own": m.own_addresses(),
-            "can_check": bool(m.single_proxies()), "domains": [{"name": h, "devs": m.db.one(
+            "can_check": bool(m.single_proxies()),
+            "proxy_certs": [(*key, *val) for key, val in notify.proxy_certs.items()], "domains": [{"name": h, "devs": m.db.one(
                 "SELECT COUNT(*) c FROM devices WHERE domain=? AND last_seen>?", h,
                 now() - 30 * 86400)["c"]} for h in m.cfg.hosts],
             "users": people(), "managed": hostjobs.manages_rustdesk()}
@@ -221,7 +222,8 @@ async def admin(request: Request):
     tab = request.path_params.get("tab", "geraete")
     if tab not in TABS:
         m.fail(404, "Diese Seite gibt es nicht")
-    return m.page(f"tab_{tab}.html", me=me, tab=tab, tls=m.tls.info, internet=m.internet,
+    return m.page(f"tab_{tab}.html", me=me, tab=tab, tls=m.tls.info,
+                  certs=[text for _, text in notify.cert_warnings()], internet=m.internet,
                   account_outside=m.account_outside, admin_outside=m.admin_outside,
                   strict=m.strict, **TABS[tab](request))
 
