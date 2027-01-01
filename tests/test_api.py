@@ -1412,7 +1412,7 @@ def test_change_domain(net, monkeypatch):
     m.db.set("rustdesk_key", m.box.seal({"key": "K"}))
     assert dom(act="main", domain="neu.firma.ch", force="1").status_code == 303 and m.cfg.hosts == ("neu.firma.ch", "rd.lan")
     assert json.loads(base64.urlsafe_b64decode(m.client_config()["code"][::-1])) == {"host": "neu.firma.ch", "relay": "neu.firma.ch", "api": "https://neu.firma.ch", "key": "K"}
-    assert m.oidc.redirect_uri == "https://neu.firma.ch/api/oidc/callback" and "https://rd.lan" in m.cfg.origins
+    assert m.oidc.redirect_uri == "https://neu.firma.ch/api/oidc/callback" and {"https://rd.lan"} <= set(m.cfg.origins)
     assert c.get("/admin").status_code == 200  # alte Domain und Sitzung laufen weiter
     # Entfernen: nicht die Hauptdomain, nicht die eigene, erst nach Rückfrage
     assert dom(act="remove", domain="neu.firma.ch", sure="1").status_code == 400 and dom(act="remove", domain="rd.lan", sure="1").status_code == 400

@@ -10,7 +10,7 @@ import re
 import time
 from pathlib import Path
 
-VERSION = "1.0.2"
+VERSION = "1.0.3"
 JOBS = ("update", "check", "rustdesk", "system", "all", "backup", "restore", "delete")
 PAUSE = {"update": 300, "backup": 300, "rustdesk": 300, "system": 300, "all": 300, "restore": 60, "check": 30}  # Mindestabstand, wie in job-runner.sh
 INBOX = Path(os.environ.get("CONTROL_IN", "/control/in"))

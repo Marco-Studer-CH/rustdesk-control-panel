@@ -17,7 +17,7 @@ PATTERNS = [(re.compile("(.*?)".join(re.escape(p) for p in key.split("{}")), re.
             for key, value in EN.items() if "{}" in key]
 language: contextvars.ContextVar[str] = contextvars.ContextVar("language", default="")
 default = "de"
-CODE = re.compile(r"(\{%.*?%\}|\{\{.*?\}\}|<[^<>]*?(?:\{\{.*?\}\}[^<>]*?|\{%.*?%\}[^<>]*?)*>)", re.S)
+MARK = re.compile(r"\{%|\{\{|[<>]")
 QUOTED = re.compile(r'"([^"{}<>]*[^\W\d_][^"{}<>]*)"')
 
 
@@ -36,10 +36,33 @@ def tr(text: str, lang: str | None = None) -> str:
     return text
 
 
+def code_end(source: str, start: int) -> int:
+    """Wo der Jinja-Ausdruck oder das Tag endet, das bei start beginnt. -1, wenn es keines ist."""
+    opening = source[start:start + 2]
+    if opening in ("{%", "{{"):
+        end = source.find("%}" if opening == "{%" else "}}", start + 2)
+        return end + 2 if end >= 0 else -1
+    pos = start + 1
+    while found := MARK.search(source, pos):  # in einem Tag dürfen Jinja-Ausdrücke stehen
+        if found[0] in "<>":
+            return found.end() if found[0] == ">" else -1
+        if (pos := code_end(source, found.start())) < 0:
+            break
+    return -1
+
+
 def pieces(source: str):
     """Zerlegt eine Vorlage in (Text, ist_Code)."""
-    for i, part in enumerate(CODE.split(source)):
-        yield part, i % 2 == 1
+    done = pos = 0
+    while found := MARK.search(source, pos):
+        end = -1 if found[0] == ">" else code_end(source, found.start())
+        if end < 0:
+            pos = found.end()
+            continue
+        yield source[done:found.start()], False
+        yield source[found.start():end], True
+        done = pos = end
+    yield source[done:], False
 
 
 def translate(source: str) -> str:

@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.0.3 (01.01.2027)
+
+- Hinweise der Code-Prüfung von GitHub (CodeQL) umgesetzt: Vorlagen werden ohne aufwendigen regulären Ausdruck zerlegt, TLS 1.2 ist überall
+  ausdrücklich das Minimum. Keiner der Hinweise war im Betrieb ausnutzbar.
+
 ## 1.0.2 (31.12.2026)
 
 - Domain wechseln: Auf Servern, die `install.sh` eingerichtet hat, entfällt der Schritt mit der Compose-Datei. Er war dort unnötig, und das
