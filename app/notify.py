@@ -127,6 +127,7 @@ async def check_servers() -> None:
 def _expiry(ip: str, port: int) -> int:
     """Ablaufdatum des Zertifikats, das ein Proxy ausliefert. Gültigkeit prüft die Proxy-Prüfung."""
     ctx = ssl.create_default_context()
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2
     ctx.check_hostname = False
     ctx.verify_mode = ssl.CERT_NONE  # es geht nur ums Datum, es werden keine Daten übertragen
     with socket.create_connection((ip, port), 5) as raw:

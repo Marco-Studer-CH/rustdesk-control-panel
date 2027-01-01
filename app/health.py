@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 
 host = urlsplit(os.environ["PUBLIC_URL"]).hostname
 ctx = ssl.create_default_context()
+ctx.minimum_version = ssl.TLSVersion.TLSv1_2
 ctx.check_hostname = False
 ctx.verify_mode = ssl.CERT_NONE
 con = http.client.HTTPSConnection(host, timeout=4)
