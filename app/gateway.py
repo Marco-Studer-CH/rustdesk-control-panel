@@ -24,6 +24,7 @@ MAX_ID_MESSAGE = 64 * 1024  # gleiche Grenze wie hbbs
 KEEPALIVE = 12  # hbbs hält ein Gerät 30 s lang für erreichbar
 PING = 30
 DEAD = 45
+FIRST_RELAY = 10  # s: von aussen muss die erste, vermittelte Relay-Nachricht rasch kommen
 
 
 class Bad(Exception):
@@ -290,14 +291,28 @@ async def race(*coros) -> None:
 async def forward(ws, target: str, kind: str, ip: str, limit: int, first: bytes | None,
                   policy) -> None:
     """Reicht eine WebSocket-Verbindung unverändert weiter."""
+    start = None
+    if first is None:
+        # Relay: erst die erste Nachricht des Clients abwarten und prüfen, bevor eine
+        # Upstream-Verbindung und ein Verbindungs-Slot belegt werden. Von aussen mit knapper
+        # Frist, damit offen gehaltene Leerverbindungen nicht alle Slots dauerhaft belegen.
+        await ws.accept()
+        try:
+            async with asyncio.timeout(FIRST_RELAY if policy.external else None):
+                msg = await ws.receive()
+        except TimeoutError:
+            return
+        if msg["type"] != "websocket.receive":
+            return
+        start = msg["bytes"] if msg.get("bytes") is not None else (msg.get("text") or "").encode()
+        if len(start) > limit:
+            raise Bad("zu gross")
+        policy.relay(start)  # wirft Refused, wenn die Relay-Sitzung nicht vorher vermittelt wurde
     async with websockets.connect(
             f"ws://{target}/ws/{kind}", max_size=limit, max_queue=8, compression=None,
             ping_interval=None, open_timeout=10, close_timeout=2, proxy=None,
             additional_headers={"X-Real-IP": ip}) as up:
-        if first is None:
-            await ws.accept()
-        else:
-            await up.send(policy.outgoing(first))
+        await up.send(policy.outgoing(first) if first is not None else start)
 
         async def outward() -> None:
             async for msg in up:
@@ -306,16 +321,12 @@ async def forward(ws, target: str, kind: str, ip: str, limit: int, first: bytes 
                 await (ws.send_bytes(msg) if isinstance(msg, bytes) else ws.send_text(msg))
 
         async def inward() -> None:
-            fresh = True
             while (msg := await ws.receive())["type"] == "websocket.receive":
                 data = msg["bytes"] if msg.get("bytes") is not None else msg["text"]
                 if len(data) > limit:
                     raise Bad("zu gross")
                 if first is not None:
                     data = policy.outgoing(data if isinstance(data, bytes) else b"")
-                elif fresh:
-                    policy.relay(data if isinstance(data, bytes) else b"")
-                fresh = False
                 await up.send(data)
         await race(outward(), inward())
 

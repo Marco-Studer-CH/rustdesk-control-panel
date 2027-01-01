@@ -38,6 +38,7 @@ from .i18n import tr
 from .core import (DB, Box, Config, Limiter, Recent, check_password, digest, hash_password, new_token,
                    now, same)
 from .oidc import FLOW_SECONDS, Flow, Oidc, OidcError
+from .weakpw import weak_password
 from .tls import CertError, Tls
 
 log = logging.getLogger("panel")
@@ -306,11 +307,13 @@ def check_totp(request: Request, user, given: str) -> None:
             return
         given = ""
     step = totp.verify(box.open(user["totp"])["secret"], given[:12], user["totp_step"])
-    if step is None:
+    # Den Schritt atomar einlösen: bei gleichzeitigen Anmeldungen darf nur eine denselben Code
+    # verbrauchen. Die Bedingung totp_step<? verhindert, dass ein veraltet gelesener Stand zweimal gilt.
+    if step is None or not db.run("UPDATE users SET totp_step=? WHERE id=? AND totp_step<?",
+                                  step, user["id"], step).rowcount:
         db.log("login_failed", "", {"user": user["name"], "ip": client_ip(request), "2fa": True})
         notify.failed_login(client_ip(request))
         fail(401, "2FA-Code falsch oder schon benutzt")
-    db.run("UPDATE users SET totp_step=? WHERE id=?", step, user["id"])
 
 
 def oidc_user(claims: dict):
@@ -1231,6 +1234,8 @@ async def user_save(request: Request):
     is_admin = int(form.get("role") == "admin")
     if not DEVICE_ID.fullmatch(name) or pw and not 12 <= len(pw) <= 1024:
         fail(400, "Name ungültig oder Passwort kürzer als 12 Zeichen")
+    if pw and weak_password(pw, name, cfg.host):
+        fail(400, "Dieses Passwort ist zu leicht zu erraten. Wähle ein anderes")
     if user["id"] == me["id"] and not is_admin:
         fail(400, "Du kannst dir die Admin-Rechte nicht selbst entziehen")
     hashed = await asyncio.to_thread(hash_password, pw) if pw else user["pw"]
@@ -1302,6 +1307,8 @@ async def admin_action(request: Request):
         name, pw = str(form.get("name", "")).strip()[:64], str(form.get("password", ""))
         if not DEVICE_ID.fullmatch(name) or not 12 <= len(pw) <= 1024:
             fail(400, "Name ungültig oder Passwort kürzer als 12 Zeichen")
+        if weak_password(pw, name, cfg.host):
+            fail(400, "Dieses Passwort ist zu leicht zu erraten. Wähle ein anderes")
         try:
             db.run("INSERT INTO users(name,pw,created) VALUES(?,?,?)", name,
                    await asyncio.to_thread(hash_password, pw), now())
@@ -1471,6 +1478,8 @@ HEADERS = {
     b"x-content-type-options": b"nosniff",
     b"referrer-policy": b"same-origin",
     b"cache-control": b"no-store",
+    # Nur für diese Domain, nicht für Unterdomains: dort laufen evtl. Dienste noch ohne TLS.
+    b"strict-transport-security": b"max-age=31536000",
 }
 
 

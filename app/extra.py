@@ -14,6 +14,7 @@ from starlette.routing import Route
 from . import hostjobs, mail, notify
 from . import main as m
 from .core import check_password, hash_password, new_token, now
+from .weakpw import weak_password
 
 PER_PAGE = 100
 HOST = re.compile(r"[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?")
@@ -765,6 +766,8 @@ async def konto_save(request: Request):
         new = str(form.get("password", ""))
         if not 12 <= len(new) <= 1024 or new != str(form.get("repeat", "")):
             m.fail(400, "Das neue Passwort ist zu kurz oder nicht gleich wiederholt")
+        if weak_password(new, me["name"], m.cfg.host):
+            m.fail(400, "Dieses Passwort ist zu leicht zu erraten. Wähle ein anderes")
         m.db.run("UPDATE users SET pw=? WHERE id=?", await asyncio.to_thread(hash_password, new),
                  me["id"])
         m.sign_out(me["id"], me["hash"])
