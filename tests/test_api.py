@@ -1710,7 +1710,8 @@ def dial(port, ip="127.0.0.1", tls=True):
     import socket, ssl
     s = socket.create_connection(("127.0.0.1", port), 5, (ip, 0))
     if not tls: return s
-    ctx = ssl.create_default_context(); ctx.check_hostname = False; ctx.verify_mode = ssl.CERT_NONE
+    ctx = ssl.create_default_context(); ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+    ctx.check_hostname = False; ctx.verify_mode = ssl.CERT_NONE
     return ctx.wrap_socket(s)
 
 
