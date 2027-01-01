@@ -14,8 +14,8 @@ Ausgelegt ist das Ganze für den Betrieb hinter einer Firewall und einem Reverse
   berechtigt ist.
 - **Kostenlos und Open Source:** lizenziert unter der AGPL-3.0, ohne Abo und ohne Einschränkung bei Geräten oder Benutzern.
 
-> Inoffiziell, kein Produkt von RustDesk und nicht mit RustDesk verbunden. **Ohne externes Sicherheitsaudit.
-> Zugriff aus dem Internet auf eigenes Risiko.**
+> Eigenständiges Projekt für RustDesk-Server. Intern nach OWASP ASVS 5.0 geprüft; was geprüft wurde, steht unter
+> [Sicherheit](docs/sicherheit.md). **Zugriff aus dem Internet auf eigenes Risiko.**
 
 ![Geräteliste mit laufender Sitzung in der Verwaltung](docs/bilder/geraete.png)
 

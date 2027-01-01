@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Inoffizieller, zu RustDesk kompatibler API-Server."""
+"""Eigenständiger, zu RustDesk kompatibler API-Server."""
 import asyncio
 import base64
 import contextlib

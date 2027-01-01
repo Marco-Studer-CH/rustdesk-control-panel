@@ -13,7 +13,11 @@ firewall and a reverse proxy.
   account. With "Enforce permissions" this also applies to the internal network, and users reach only the devices they are allowed to use.
 - **Free and open source:** licensed under AGPL-3.0, with no subscription and no limit on devices or users.
 
-> Unofficial, not a RustDesk product and not affiliated with RustDesk. **No external security audit. Use from the internet at your own risk.**
+> Standalone project for RustDesk servers. Reviewed internally against OWASP ASVS 5.0. Tested among other things: permissions on all
+> admin and account routes, CSRF and origin checks, access only to one's own devices and address books, session rotation and logout,
+> 2FA for admin access from outside, CSV export hardened against formula injection, rejection of ambiguous RustDesk messages, a
+> common-password check, HSTS, single-use TOTP codes and overload protection (hardened in 1.0.4).
+> **Use from the internet at your own risk.**
 
 ![Device list with an active session in the administration](docs/bilder/devices.png)
 

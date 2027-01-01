@@ -1,5 +1,11 @@
 # Änderungen
 
+## 1.0.5 (01.01.2027)
+
+- README und Sicherheitsdoku nennen neu kurz, was intern nach OWASP ASVS 5.0 geprüft wurde.
+- Das Projekt wird als eigenständiges Projekt für RustDesk-Server beschrieben.
+- Der Zusatz in der Fusszeile der Oberfläche wurde entfernt.
+
 ## 1.0.4 (01.01.2027)
 
 Härtung aus einem internen Sicherheitsaudit nach OWASP ASVS 5.0. Ein Update ist empfohlen.
