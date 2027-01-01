@@ -2,7 +2,23 @@
 
 [Zurück zur Übersicht](../README.md)
 
-Das Control Panel hat kein externes Sicherheitsaudit. Eine Lücke gefunden? Bitte vertraulich melden, siehe [SECURITY.md](../SECURITY.md).
+Eine Lücke gefunden? Bitte vertraulich melden, siehe [SECURITY.md](../SECURITY.md).
+
+## Intern geprüft
+
+Das Panel wurde intern nach OWASP ASVS 5.0 geprüft. Das ist eine eigene Prüfung, keine unabhängige und keine Zertifizierung.
+Mit einer Testinstallation (Panel, hbbs/hbbr und Reverse Proxy, innen und aussen getrennt) wurde unter anderem getestet:
+
+- Rechte auf allen Admin- und Konto-Routen; CSRF- und Origin-Prüfung greifen überall.
+- Jeder sieht und bearbeitet nur eigene Geräte und Adressbücher, nicht die fremder Konten.
+- Sitzungen: Die Kennung wechselt bei der Anmeldung, Abmelden macht die Tokens ungültig.
+- Zugriff von aussen: Für Admins ist 2FA nötig, gefälschte Weiterleitungs-Header bleiben wirkungslos, Pfad- und Host-Tricks laufen ins Leere.
+- Der CSV-Export ist gegen Formelinjektion abgesichert.
+- Mehrdeutige RustDesk-Nachrichten, die «Rechte erzwingen» umgehen wollten, werden abgewiesen.
+- In 1.0.4 gehärtet: Abgleich neuer Passwörter gegen häufige Listen, HSTS-Header, Einmalcode der 2FA nur noch einmal gültig,
+  Schutz gegen Überlastung durch angenommene, aber nicht angemeldete Verbindungen.
+
+Gefundene Punkte sind in Version 1.0.4 behoben.
 
 ## Auswirkung auf den Docker-Host
 
