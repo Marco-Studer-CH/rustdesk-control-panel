@@ -1,5 +1,17 @@
 # Änderungen
 
+## 1.0.4 (01.01.2027)
+
+Härtung aus einem internen Sicherheitsaudit nach OWASP ASVS 5.0. Ein Update ist empfohlen.
+
+- Verbindungen von aussen über WebSocket, die angenommen, aber nicht angemeldet werden, trennt das
+  Control Panel nun nach kurzer Zeit. Damit bleiben die Verbindungsplätze für echte Clients frei und
+  die Verwaltung erreichbar.
+- Neue und geänderte Passwörter werden zusätzlich gegen häufige, wiederholte und projektbezogene
+  Passwörter geprüft, nicht mehr nur auf die Länge.
+- Die Antworten enthalten neu den Header `Strict-Transport-Security` (HSTS) für die eigene Domain.
+- Ein Einmalcode der Zwei-Faktor-Anmeldung gilt auch bei gleichzeitigen Anmeldungen nur noch einmal.
+
 ## 1.0.3 (01.01.2027)
 
 - Hinweise der Code-Prüfung von GitHub (CodeQL) umgesetzt: Vorlagen werden ohne aufwendigen regulären Ausdruck zerlegt, TLS 1.2 ist überall

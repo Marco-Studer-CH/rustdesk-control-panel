@@ -21,7 +21,7 @@ Mailserver oder OIDC-Anbieter.
 
 ## Schutzmassnahmen
 
-- Nur TLS 1.2/1.3, kein HTTP-Listener, falscher Hostname wird abgelehnt, nur private Netze erlaubt.
+- Nur TLS 1.2/1.3, kein HTTP-Listener, falscher Hostname wird abgelehnt, nur private Netze erlaubt. Antworten mit CSP, `nosniff`, `no-store` und HSTS (für die eigene Domain).
 - Container: nicht root, Dateisystem nur lesbar, keine Capabilities, `no-new-privileges`.
 - Der CA-Schlüssel liegt in einem eigenen Volume, auf das der laufende Dienst keinen Zugriff hat.
 - Weitergeleitete IP-Header zählen nur von Proxys, die unter `/admin` eingetragen sind. Ohne Client-Adresse wird ein Proxy abgewiesen. Hängende Verbindungen werden nach 15 s getrennt.

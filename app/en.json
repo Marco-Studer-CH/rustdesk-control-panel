@@ -182,6 +182,7 @@
 "Das hochgeladene Zertifikat läuft in {} Tagen ab.": "The uploaded certificate expires in {} days.",
 "Das ist kein öffentlicher RustDesk-Schlüssel (Inhalt von id_ed25519.pub)": "This is not a public RustDesk key (content of id_ed25519.pub)",
 "Das neue Passwort ist zu kurz oder nicht gleich wiederholt": "The new password is too short or was not repeated correctly",
+"Dieses Passwort ist zu leicht zu erraten. Wähle ein anderes": "This password is too easy to guess. Please choose another one",
 "Das wirkt nur für Clients mit «WebSocket verwenden». Solange im LAN die Ports 21115 bis 21119 offen sind, kann ein Client ohne WebSocket diese Prüfung umgehen.": "This applies only to clients with “Use WebSocket”. While ports 21115 to 21119 are open in the LAN, a client without WebSocket can bypass this check.",
 "Datei": "File",
 "Dateiübertragung": "File transfer",

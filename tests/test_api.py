@@ -1462,3 +1462,87 @@ def test_first_setup(env, monkeypatch):
     assert [str(n) for n in m.load_proxies()] == ["10.1.2.3/32"] and m.client_config()["key"] == key
     cli.setup(["chef", PW, "", ""]); assert m.load_proxies()  # leer lässt unverändert
     cli.setup(["", "", "-", ""]); assert not m.load_proxies()
+
+
+# ---------- ASVS-Härtung 1.0.4 (F1-F4) ----------
+
+def test_hsts_header(env):
+    """F3 (ASVS V3.4.1): Strict-Transport-Security, aber ohne includeSubDomains/preload."""
+    c, *_ = env
+    hsts = c.get("/konto").headers.get("strict-transport-security", "")
+    assert hsts.startswith("max-age=") and int(hsts.split("=")[1]) >= 31536000
+    assert "includesubdomains" not in hsts.lower() and "preload" not in hsts.lower()
+
+
+def test_weak_password_rejected(env):
+    """F2 (ASVS V6.2.4/V6.2.11): häufige, wiederholte und projektbezogene Passwörter abweisen."""
+    from app.weakpw import weak_password
+    for bad in ("passwordpassword", "123456789012", "abcabcabcabc", "rustdesk-panel12",
+                "qwertyuiop1234"):
+        assert weak_password(bad, "root", "rd.lan"), bad
+    for good in ("korrekt-pferd-batterie", "neues-passwort-1", "lang-genug-123", "T7x!muede-wald"):
+        assert not weak_password(good, "root", "rd.lan"), good
+    assert weak_password("firma-intern-99", "root", "panel.firma.ch")  # Domain-Label als Kontextwort
+    # über die API: adduser und eigene Passwortänderung
+    csrf, o = panel(c := env[0])
+    assert c.post("/admin/action", data={"act": "adduser", "name": "neu2", "password": "passwordpassword", "csrf": csrf}, headers=o).status_code == 400
+    assert c.post("/admin/action", data={"act": "adduser", "name": "neu2", "password": "T7x!muede-wald", "csrf": csrf}, headers=o).status_code == 303
+
+
+def test_totp_code_single_use_under_race(env):
+    """F4 (ASVS V6.5.1): derselbe TOTP-Code darf auch bei gleichzeitigen Anmeldungen nur einmal gelten."""
+    from app import totp
+    from starlette.exceptions import HTTPException
+    from starlette.requests import Request
+    uid_alice = uid("alice")
+    secret = totp.new_secret()
+    m.db.run("UPDATE users SET totp=?, totp_step=0 WHERE id=?", m.box.seal({"secret": secret}), uid_alice)
+    code = totp.code(secret, int(time.time() // 30))
+    req = Request({"type": "http", "headers": [], "client": ("10.0.0.5", 1)})
+    # Zwei Anmeldungen, die beide denselben (veralteten) totp_step gelesen haben
+    u1 = m.db.one("SELECT * FROM users WHERE id=?", uid_alice)
+    u2 = m.db.one("SELECT * FROM users WHERE id=?", uid_alice)
+    m.check_totp(req, u1, code)                 # erste löst den Code ein
+    with pytest.raises(HTTPException):
+        m.check_totp(req, u2, code)             # zweite mit demselben Code wird abgewiesen
+
+
+def test_gateway_rejects_ambiguous_messages():
+    """F-frühere Lücke / ASVS V8.3.1: mehrdeutige Protobuf-Nachrichten werden abgewiesen."""
+    from app import gateway as g
+    with pytest.raises(g.Bad):                  # zwei Nachrichtentypen in einer RendezvousMessage
+        g.kind_of(g.blob(g.PUNCH_HOLE, b"") + g.blob(g.REQUEST_RELAY, b""))
+    with pytest.raises(g.Bad):                  # dasselbe Feld doppelt
+        g.fields(g.blob(1, b"a") + g.blob(1, b"b"), single=True)
+    assert g.kind_of(g.blob(g.PUNCH_HOLE, g.blob(1, b"id")))[0] == g.PUNCH_HOLE  # eindeutig bleibt lesbar
+
+
+def test_strict_mode_requires_token(env):
+    """ASVS V8.3.1: mit 'Rechte erzwingen' wird eine Verbindung ohne gültiges Token abgewiesen."""
+    from app import gateway as g
+    m.strict = True
+    try:
+        pol = m.Policy("203.0.113.9", external=False)
+        with pytest.raises(g.Refused):          # PunchHoleRequest (kind 8) ohne Token
+            pol.outgoing(g.blob(8, g.blob(1, b"111")))
+    finally:
+        m.strict = False
+
+
+def test_relay_external_idle_closes_without_upstream(monkeypatch):
+    """F1 (ASVS V2.4.1/V15.2.2): eine Relay-Verbindung von aussen ohne Nachricht wird nach kurzer
+    Frist getrennt und belegt vorher keine Upstream-Verbindung (kein dauerhaft offener Slot)."""
+    from app import gateway as g
+    monkeypatch.setattr(g, "FIRST_RELAY", 0.05)
+    opened = []
+    monkeypatch.setattr(g.websockets, "connect", lambda *a, **k: opened.append(1))
+    class WS:
+        accepted = False
+        async def accept(self): self.accepted = True
+        async def receive(self): await asyncio.sleep(1)  # Client schickt nie etwas
+    class Pol:
+        external = True
+        def relay(self, data): raise AssertionError("darf ohne Nachricht nicht geprüft werden")
+    ws = WS()
+    asyncio.run(g.forward(ws, "host:1", "relay", "203.0.113.9", 1000, None, Pol()))
+    assert ws.accepted and not opened  # angenommen, aber keine Upstream-Verbindung, sauber beendet
